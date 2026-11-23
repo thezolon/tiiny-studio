@@ -285,3 +285,13 @@ function closeSettings() { if (SET.onClose) { const f = SET.onClose; SET.onClose
 $("#settingsBtn").onclick = () => openSettings(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#settingsModal").classList.contains("show")) { e.stopPropagation(); closeSettings(); } }, true);
 document.addEventListener("DOMContentLoaded", loadSettings);
+// In the desktop app, a clicked <a target="_blank"> does nothing: WebView2 doesn't hand it to the app, while window.open
+// and same-window links reach it and the app opens web links in the system browser ("Open the release page" did nothing,
+// reported 2026-11-22). So there, such clicks go through window.open. A plain left click only; browsers are untouched.
+document.addEventListener("click", (e) => {
+  if (!SET.info?.app || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest?.('a[target="_blank"][href]');
+  if (!a || !/^https?:/i.test(a.href)) return;
+  e.preventDefault();
+  window.open(a.href, "_blank", "noopener");
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+- **Desktop app (Windows):** links that open in a new window did nothing, such as "Open the release page" in the update
+  notice, links in chat answers and the credit link in Settings. They open in your web browser again.
+
 ## 0.7.3 (2026-11-30)
 
 Fixes for TiinyOS 0.1.60, which broke Power off, the free-space figure and Parakeet transcription, plus the microphone
