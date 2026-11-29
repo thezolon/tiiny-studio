@@ -68,6 +68,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/downloads", get(downloads))
         .route("/api/model/{action}", post(model_change))
         .route("/api/device/shutdown", post(shutdown))
+        .route("/api/device/power", get(power_state))
         .route("/api/icon/{org}/{name}", get(icon))
         .route(
             "/api/extract",
@@ -1144,6 +1145,46 @@ async fn unload_all(State(state): State<AppState>) -> Response {
     reply(device::call(&state, "POST", "/api/v1/models/unload_all", None, 180, None).await)
 }
 
+/// How the Tiiny is powered off. TiinyOS 0.1.60 moved it to the upgrade service: POST /upgrade/api/v2/device/shutdown
+/// (no body; 202, or 503 while not allowed), offered only when GET /upgrade/api/v2/device lists "shutdown" in
+/// data.allowed_actions. Older TiinyOS has no v2 service (404 there) and powers off with POST /api/v1/sys/shutdown/.
+enum PowerRoute {
+    V2,
+    Legacy,
+    NotNow,
+    Failed((u16, Value)),
+}
+
+async fn power_route(state: &AppState) -> PowerRoute {
+    let (code, v) = device::call(state, "GET", "/upgrade/api/v2/device", None, 10, None).await;
+    match code {
+        200 => {
+            let listed = v
+                .pointer("/data/allowed_actions")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|x| x.as_str() == Some("shutdown")));
+            if listed {
+                PowerRoute::V2
+            } else {
+                PowerRoute::NotNow
+            }
+        }
+        404 => PowerRoute::Legacy,
+        _ => PowerRoute::Failed((code, v)),
+    }
+}
+
+/// Can the Tiiny be powered off from here now? The page shows its Power off button only then.
+async fn power_state(State(state): State<AppState>) -> Response {
+    let (shutdown, route) = match power_route(&state).await {
+        PowerRoute::V2 => (true, "v2"),
+        PowerRoute::Legacy => (true, "v1"),
+        PowerRoute::NotNow => (false, "v2"),
+        PowerRoute::Failed(_) => (false, "none"),
+    };
+    Json(json!({"shutdown": shutdown, "route": route})).into_response()
+}
+
 /// Same call the TiinyOS app's "Shut down" makes; the device answers and powers off seconds later.
 async fn shutdown(State(state): State<AppState>) -> Response {
     if state.jobs_active() {
@@ -1152,7 +1193,19 @@ async fn shutdown(State(state): State<AppState>) -> Response {
             "Jobs are still running or queued; power off after they finish.",
         );
     }
-    reply(device::call(&state, "POST", "/api/v1/sys/shutdown/", None, 20, None).await)
+    match power_route(&state).await {
+        PowerRoute::V2 => reply(
+            device::call(&state, "POST", "/upgrade/api/v2/device/shutdown", None, 20, None).await,
+        ),
+        PowerRoute::Legacy => {
+            reply(device::call(&state, "POST", "/api/v1/sys/shutdown/", None, 20, None).await)
+        }
+        PowerRoute::NotNow => error(
+            StatusCode::CONFLICT,
+            "The Tiiny doesn't allow powering off right now (TiinyOS can refuse it, for example during an update). Try again later, or use its power button.",
+        ),
+        PowerRoute::Failed(r) => reply(r),
+    }
 }
 
 /// Text and pictures out of a document sent as the raw body; all in memory, nothing kept.

@@ -195,7 +195,7 @@ function settingsBody(firstRun) {
         el("p", { class: "set-privacy-device" }, "Your Tiiny keeps its own copy: since TiinyOS 0.1.36 its vault stores every chat it receives as full text (from any app, this studio included), whatever the memory scope setting. TiinyOS doesn't show it; a day can be deleted through the device's API. ",
           el("a", { href: "/docs/CONNECTING.md", target: "_blank", rel: "noopener" }, "What your Tiiny keeps"))),
       el("button", { class: "btn-sm danger-btn", type: "button", onclick: wipeEverything }, "Delete everything…")),
-    i.configured ? el("div", { class: "set-privacy" },
+    i.configured && SET.power?.shutdown ? el("div", { class: "set-privacy" },
       el("div", {}, el("b", {}, "Power"), el("p", {}, `Shut the Tiiny down${i.name ? ` (via ${i.name})` : ""} the same way the TiinyOS app does. To turn it back on, press its power button.`)),
       el("button", { class: "btn-sm danger-btn", type: "button", onclick: powerOffDevice }, "Power off…")) : null,
     // the desktop app only serves its own window and has no .env: just say so
@@ -230,6 +230,9 @@ function openSettings(firstRun = false, focus = null) {
   openModal($("#settingsModal"));
   if (focus) { const f = $("#" + focus); f?.scrollIntoView({ block: "center" }); f?.focus(); }
   if (!firstRun) api("/api/settings/check", { method: "POST", body: "{}" }).then((r) => { SET.info = r; if (!SET.editing) refreshSettings(); }).catch(() => {});
+  // Power off shows only when the Tiiny allows it now (TiinyOS 0.1.60 lists it in allowed_actions; older ones always can)
+  SET.power = null;
+  if (!firstRun) api("/api/device/power").then((r) => { SET.power = r; if (!SET.editing) refreshSettings(); }).catch(() => {});
 }
 function refreshSettings() {
   const body = $("#setBody");

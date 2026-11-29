@@ -284,10 +284,13 @@ From Tiiny's docs (**docs**), not tested here.
     names that route); an unknown `voice` answers 400 instead of 500.
   - **New quirk:** Parakeet refuses a language hint (400 "Language hints are not supported by the selected ASR model;
     use language=auto"): send `language: auto` or leave it out.
-  - **What it breaks in the studio (not fixed yet):** power off (`routes.rs` calls `/api/v1/sys/shutdown/`) and
-    transcription with Parakeet when a language is set (`transcribe.rs`).
-  - **Fixed in the studio:** the free-space figure and guard now read `/api/v1/sys/storage`. Nothing in the studio
-    reads the TiinyOS version from `device_info`; `tools/api_snapshot.py` already asks `/upgrade/api/v2/device` first.
+  - **What it breaks in the studio (not fixed yet):** transcription with Parakeet when a language is set
+    (`transcribe.rs`).
+  - **Fixed in the studio:** the free-space figure and guard now read `/api/v1/sys/storage`. Power off asks `GET
+    /upgrade/api/v2/device` first and uses `POST /upgrade/api/v2/device/shutdown` when `allowed_actions` lists
+    `shutdown` (Settings shows the button only then), and the old `/api/v1/sys/shutdown/` when the v2 service is
+    missing (404, TiinyOS 0.1.39). Nothing in the studio reads the TiinyOS version from `device_info`;
+    `tools/api_snapshot.py` already asks `/upgrade/api/v2/device` first.
 
 - One request at a time; images are one per request (`n` > 1 fails).
 - Port 80 returns 502 until the TiinyOS app has connected since boot (or `tiiny login` from the Tiiny CLI has run).

@@ -6,6 +6,8 @@ POST /__flags {..} switches on test behaviour until the next reset: "fail" {path
 "html" [paths] (answer 200 with a web page instead of JSON, like a login portal or proxy in the way),
 "closed_port", "no_music_gateway", "speech_text", "task_polls" N, "task_hold", "fail_stage" name, "rich_texture", "song_tracks",
 "disk_free_gb" N (free storage in /api/v1/sys/storage; plenty by default), "no_disk" (sys/storage without its keys),
+"old_os" (TiinyOS before 0.1.60: no /upgrade/api/v2, power off at /api/v1/sys/shutdown/), "allowed_actions" [..] (what
+GET /upgrade/api/v2/device lists; power off needs "shutdown"),
 "locked" (every request answers nginx's 502 page, like a Tiiny after a restart until TiinyOS unlocks it).
 "task_flaky" N / "artifact_flaky" N (the next N 3D task polls / artifact fetches answer 502), "ignore_cancel" (a 3D task that
 never stops), "image_warmup" N (the next N image requests fail like Qwen-Image just after loading), "cutout_png" (images
@@ -598,10 +600,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {**(TTS_CAPS.get(named) or tts_caps()), "model": named})
             else:
                 self.send_json(400, {"error": {"message": f"Model '{named}' does not support tts.", "type": "invalid_request_error"}})
-        elif method == "POST" and p == "/api/v1/sys/shutdown/":
+        elif method == "POST" and p == "/api/v1/sys/shutdown/":  # 0.1.37-0.1.39; removed in 0.1.60
+            if not st.flags.get("old_os"):
+                return self.send_json(404, {"detail": "Not Found"}) or True
             with st.lock:
                 st.shutdowns += 1
-            self.send_json(200, {"status": "ok", "message": "System shutdown will be initiated in seconds via D-Bus"})  # 0.1.37+
+            self.send_json(200, {"status": "ok", "message": "System shutdown will be initiated in seconds via D-Bus"})
+        elif p.startswith("/upgrade/api/v2/") and st.flags.get("old_os"):  # no upgrade service v2 before 0.1.60
+            self.send_json(404, {"detail": "Not Found"})
+        elif method == "GET" and p == "/upgrade/api/v2/device":  # 0.1.60
+            self.send_json(200, {"data": {"versions": {"current": "0.1.60"}, "activity": {"status": "idle"}, "reboot_pending": False,
+                                          "allowed_actions": st.flags.get("allowed_actions", ["download", "install", "clear_cache", "switch_env", "reboot", "shutdown"])}})
+        elif method == "POST" and p in ("/upgrade/api/v2/device/shutdown", "/upgrade/api/v2/device/reboot"):  # spec: 202, or 503
+            if p.rsplit("/", 1)[1] not in st.flags.get("allowed_actions", ["reboot", "shutdown"]):
+                return self.send_json(503, {"detail": "Action not allowed now"}) or True
+            with st.lock:
+                st.shutdowns += p.endswith("shutdown")
+            self.send_json(202, {"status": "accepted"})
         elif method == "GET" and p == "/api/v1/sys/status":  # removed in TiinyOS 0.1.60
             self.send_json(404, {"detail": "Not Found"})
         elif method == "GET" and p == "/api/v1/sys/storage":  # 0.1.39 and 0.1.60

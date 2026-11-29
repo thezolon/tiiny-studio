@@ -23,9 +23,11 @@ THINKING = {"supported": True, "toggleable": True, "enabled_by_default": True, "
 
 
 class Device(ContractCase):
-    def device_calls(self, method, path, body=None):
+    def device_calls(self, method, path, body=None, flags=None):
         """The requests the server makes to the fake Tiiny while answering one request (probes of "/" left out)."""
         request(self.fake_url, "POST", "/__reset")
+        if flags:
+            request(self.fake_url, "POST", "/__flags", flags)
         res = request(self.h.rs_url, method, path, body)
         log = json.loads(request(self.fake_url, "GET", "/__requests").body)
         return res, [(r["method"], r["path"], r["body"]) for r in log if r["path"] != "/"]
@@ -150,10 +152,23 @@ class Device(ContractCase):
         self.expect(self.get("/api/busy"), 200, {"busy": False})
 
     def test_shutdown(self):
-        # The fake records the call; nothing powers off.
+        # The fake records the call; nothing powers off. TiinyOS 0.1.60: the upgrade service's v2 route, when it's allowed
+        v2 = ("GET", "/upgrade/api/v2/device", None)
         r, calls = self.device_calls("POST", "/api/device/shutdown")
+        self.expect(r, 202, {"status": "accepted"})
+        self.assertEqual(calls, [v2, ("POST", "/upgrade/api/v2/device/shutdown", None)])
+        self.expect(self.get("/api/device/power"), 200, {"shutdown": True, "route": "v2"})
+        # not in allowed_actions (e.g. an update running): refused here, nothing sent
+        r, calls = self.device_calls("POST", "/api/device/shutdown", flags={"allowed_actions": ["download"]})
+        self.assertEqual(r.status, 409)
+        self.assertIn("doesn't allow powering off right now", r.json["error"]["message"])
+        self.assertEqual(calls, [v2])
+        self.expect(self.get("/api/device/power"), 200, {"shutdown": False, "route": "v2"})
+        # up to 0.1.39 there's no v2 service: the old route
+        r, calls = self.device_calls("POST", "/api/device/shutdown", flags={"old_os": True})
         self.expect(r, 200, {"status": "ok", "message": "System shutdown will be initiated in seconds via D-Bus"})
-        self.assertEqual(calls, [("POST", "/api/v1/sys/shutdown/", None)])
+        self.assertEqual(calls, [v2, ("POST", "/api/v1/sys/shutdown/", None)])
+        self.expect(self.get("/api/device/power"), 200, {"shutdown": True, "route": "v1"})
 
     def test_icon(self):
         r = self.get("/api/icon/Qwen/Qwen-Image-2.1")
