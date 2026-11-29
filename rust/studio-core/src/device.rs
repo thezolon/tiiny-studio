@@ -303,7 +303,8 @@ pub async fn port_open(host: &str, port: u16, timeout: Duration) -> bool {
     )
 }
 
-/// (free GB, total GB) of the Tiiny's storage from /api/v1/sys/status, or None when it can't be read. Cached for
+/// (free GB, total GB) of the Tiiny's storage from /api/v1/sys/storage (TiinyOS 0.1.39 and 0.1.60; 0.1.60 removed
+/// /api/v1/sys/status, which had the same totals under `disk`), or None when it can't be read. Cached for
 /// STUDIO_DISK_TTL seconds (60; the contract tests set 0) per device address. Results are written on the device first.
 pub async fn disk_space(state: &AppState) -> Option<(f64, f64)> {
     let ttl = std::env::var("STUDIO_DISK_TTL")
@@ -319,16 +320,23 @@ pub async fn disk_space(state: &AppState) -> Option<(f64, f64)> {
             }
         }
     }
-    let (code, st) = call(state, "GET", "/api/v1/sys/status", None, 5, None).await;
+    let (code, st) = call(state, "GET", "/api/v1/sys/storage", None, 5, None).await;
+    // the totals are under `data` (0.1.60); read them at the top level too, in case an older TiinyOS answered so
     let num = |k: &str| {
-        st.get("disk")
-            .and_then(|d| d.get(k))
+        st.pointer(&format!("/data/{k}"))
+            .or_else(|| st.get(k))
             .and_then(Value::as_f64)
     };
-    let val = match (code, num("total_bytes"), num("used_bytes")) {
-        (200, Some(total), Some(used)) if total > 0.0 => {
-            Some(((total - used).max(0.0) / 1e9, total / 1e9))
-        }
+    let val = match (
+        code,
+        num("total_bytes"),
+        num("remaining_bytes").or_else(|| {
+            num("total_bytes")
+                .zip(num("used_bytes"))
+                .map(|(t, u)| t - u)
+        }),
+    ) {
+        (200, Some(total), Some(free)) if total > 0.0 => Some((free.max(0.0) / 1e9, total / 1e9)),
         _ => None,
     };
     *state.disk_cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), url, val));

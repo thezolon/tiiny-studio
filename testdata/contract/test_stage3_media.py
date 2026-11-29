@@ -12,7 +12,7 @@ PNG = "data:image/png;base64," + base64.b64encode(fake_tiiny.tiny_png()).decode(
 IGNORE = ("id", "created", "started", "finished", "seconds", "t", "outputs", "sources")
 IMAGE = "Qwen/Qwen-Image-2.1"
 CHAT = fake_tiiny.CHAT_MODEL
-STATUS = ("GET", "/api/v1/sys/status")
+STATUS = ("GET", "/api/v1/sys/storage")
 GEN = ("POST", "/v1/images/generations")
 CHAT_CALLS = [("GET", "/api/v1/models/running"), ("GET", "/v1/models"), ("POST", "/v1/chat/completions")]
 USAGE = {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8}
@@ -52,7 +52,7 @@ class Media(ContractCase):
         request(self.h.fake_url, "POST", "/__reset_log")
         request(self.h.fake_url, "POST", "/__flags", {"image_warmup": 2})
         job, calls = self.finish(request(self.h.rs_url, "POST", "/api/jobs", {"kind": "image", "model": IMAGE, "prompt": "RUST TEST warm"}).json)
-        self.assertEqual((job["status"], [p for _, p, *_ in calls if p != "/api/v1/sys/status"]), ("done", ["/v1/images/generations"] * 3))
+        self.assertEqual((job["status"], [p for _, p, *_ in calls if p != "/api/v1/sys/storage"]), ("done", ["/v1/images/generations"] * 3))
 
     def test_cancel_running_job_discards_result(self):
         # Cancel while the device is still working: the job shows "stopping", then ends cancelled and nothing is saved.

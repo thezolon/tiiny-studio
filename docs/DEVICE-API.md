@@ -98,7 +98,7 @@ All through port 80 (the model service). `{id}` is the URL-encoded model id, e.g
 | POST | `/api/v1/models/{id}/pause_download` (empty body) | pause a download: `{"message": "… download paused successfully.", "status": "download_stop", "progress": 28.06, …}`; the list shows `status: download_stop`. A second pause is no error: 200 `{"message": "Model … is not currently downloading.", "status": "download_stop", …}`. **Resume** = `POST …/download` again: it continues from where it stopped (the progress may drop a little) | **tested** (0.1.39, 2026-11-21 and 22) |
 | POST | `/api/v1/models/{id}/interrupt`; `/api/v1/models/interrupt_all` | **not a download cancel**: only stops an in-flight chat reply (`"No in-flight chat completion found"`); a download keeps going. To cancel one, pause it and `DELETE` it (the studio does): `DELETE` of a paused download answers `deleted finish.` and the row is gone at once (**tested** 2026-11-21); so does `DELETE` of one that is still downloading (not paused first: 200, gone at once and stays gone, **tested** 2026-11-22) | **tested** (0.1.39) |
 | GET | `/api/v1/models/storage` | disk use per model: `data.models[]` with `model_id`, `size_bytes`, `docker_*_size`; totals (`total_size_bytes`, shared/unique) | **tested** (0.1.39) |
-| GET | `/api/v1/sys/storage` | `total_bytes`, `used_bytes`, `remaining_bytes`, `details[]` (`name`, `size_bytes`); up to 0.1.39 the same totals were also in `GET /api/v1/sys/status` under `disk` (gone in 0.1.60) | **tested** (0.1.60) |
+| GET | `/api/v1/sys/storage` | `{status, data, warns}`: `data.total_bytes`, `data.used_bytes`, `data.remaining_bytes`, `data.details[]` (`name`, `size_bytes`); the studio reads its free space here. Up to 0.1.39 the same totals were also in `GET /api/v1/sys/status` under `disk` (gone in 0.1.60) | **tested** (0.1.60) |
 | DELETE | `/api/v1/models/{id}` | delete a downloaded model: `{"message": "Model … deleted finish."}`; the id keeps its `/`. What the device does with a model that is loaded is **not verified** (the fake refuses it with 409: a guess) | **tested** (0.1.39) |
 | GET | `/api/v1/models/online_models` | the Model Store: a bare list, keyed by `model_id`; `name`, `type`, `params`, `npu_usage`, `desc`, `supported`, `context_window`, `recommend_rank`, `status` (`downloaded`/`not_downloaded`), `progress`, `need_update`, `version_label`; `tags[]`: `size` (bytes, the download), `version`, `update_title`, `update_desc` | **tested** |
 | POST | `/api/v1/models/import`, `/import/inspect`; GET `/import/toolkits` | import a custom model (checks toolkit support) | **docs**/**app** |
@@ -284,9 +284,10 @@ From Tiiny's docs (**docs**), not tested here.
     names that route); an unknown `voice` answers 400 instead of 500.
   - **New quirk:** Parakeet refuses a language hint (400 "Language hints are not supported by the selected ASR model;
     use language=auto"): send `language: auto` or leave it out.
-  - **What it breaks in the studio (not fixed yet):** power off (`routes.rs` calls `/api/v1/sys/shutdown/`), the storage
-    figure (`device.rs` reads `/api/v1/sys/status`; `/api/v1/sys/storage` has the same totals), anything showing the
-    TiinyOS version from `device_info`, and transcription with Parakeet when a language is set (`transcribe.rs`).
+  - **What it breaks in the studio (not fixed yet):** power off (`routes.rs` calls `/api/v1/sys/shutdown/`) and
+    transcription with Parakeet when a language is set (`transcribe.rs`).
+  - **Fixed in the studio:** the free-space figure and guard now read `/api/v1/sys/storage`. Nothing in the studio
+    reads the TiinyOS version from `device_info`; `tools/api_snapshot.py` already asks `/upgrade/api/v2/device` first.
 
 - One request at a time; images are one per request (`n` > 1 fails).
 - Port 80 returns 502 until the TiinyOS app has connected since boot (or `tiiny login` from the Tiiny CLI has run).

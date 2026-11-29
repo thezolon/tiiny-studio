@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixed (TiinyOS 0.1.60)**
+- **Storage:** the Tiiny's free space showed nothing and the low-space guard before a job was off, because TiinyOS 0.1.60
+  removed the route the studio read it from. It now comes from the storage route that 0.1.39 and 0.1.60 both have.
+
 ## 0.7.2 (2026-11-22)
 
 A quick fix for a crash on Linux while a video renders, plus complete sentences in Speak over Wi-Fi and a better

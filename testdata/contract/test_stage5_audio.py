@@ -26,7 +26,7 @@ LONG_TEXT = " ".join(f"Sentence number {i} is here, and it goes on a little." fo
 # what the fake hands out, as the studio saves it (without the tags it writes into files, #58)
 WAV_FILE, PNG_FILE = fake_tiiny.tiny_wav(), fake_tiiny.tiny_png()
 MP3_FILE, MP4_FILE, GLB_FILE = media("x.mp3", fake_tiiny.MP3), media("x.mp4", fake_tiiny.MP4), fake_tiiny.GLB
-SYS, RUN = ("GET", "/api/v1/sys/status"), ("GET", "/api/v1/models/running")
+SYS, RUN = ("GET", "/api/v1/sys/storage"), ("GET", "/api/v1/models/running")
 SPEECH, TRANSCRIBE = ("POST", "/v1/audio/speech"), ("POST", "/v1/audio/transcriptions")
 # a speech job asks for the voice model's own port first (where the link reaches it), then speaks there
 OWN = [RUN, ("GET", "/v1/models")]
