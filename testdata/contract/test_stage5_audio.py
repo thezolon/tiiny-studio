@@ -163,6 +163,11 @@ class Audio(Jobs):
         self.assertEqual(job["entry"]["text"], "fake transcript")
         self.assertEqual(self.file_media(job, "sources"), [("audio.wav", WAV_FILE)])
         self.check_job({**base, "audio": WAV_44K, "ephemeral": True}, entry=transcript_entry(), calls=[SYS, TRANSCRIBE])
+        # Parakeet on TiinyOS 0.1.60 refuses a language hint ("use language=auto"): asked again with auto
+        job, _ = self.check_job({**base, "audio": WAV, "language": "en", "flags": {"no_language_hint": True}},
+                                entry=transcript_entry(language="en"), calls=[SYS, TRANSCRIBE, TRANSCRIBE])
+        sent = [c[4]["fields"].get("language") for c in self.calls() if c[:2] == TRANSCRIBE]
+        self.assertEqual(sent, ["en", "auto"])
         # not a WAV: refused up front (the device can hang on it) instead of forwarded
         self.failed({**base, "audio": MP3}, "needs a WAV file")
         self.failed({**base, "audio": "data:audio/webm;base64," + base64.b64encode(b"webm?").decode()}, "needs a WAV file")

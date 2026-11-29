@@ -8,6 +8,7 @@ POST /__flags {..} switches on test behaviour until the next reset: "fail" {path
 "disk_free_gb" N (free storage in /api/v1/sys/storage; plenty by default), "no_disk" (sys/storage without its keys),
 "old_os" (TiinyOS before 0.1.60: no /upgrade/api/v2, power off at /api/v1/sys/shutdown/), "allowed_actions" [..] (what
 GET /upgrade/api/v2/device lists; power off needs "shutdown"),
+"no_language_hint" (speech-to-text refuses a language other than "auto", like Parakeet on 0.1.60),
 "locked" (every request answers nginx's 502 page, like a Tiiny after a restart until TiinyOS unlocks it).
 "task_flaky" N / "artifact_flaky" N (the next N 3D task polls / artifact fetches answer 502), "ignore_cancel" (a 3D task that
 never stops), "image_warmup" N (the next N image requests fail like Qwen-Image just after loading), "cutout_png" (images
@@ -665,7 +666,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_bytes(200, self.speech_wav(), "audio/wav")
         elif method == "POST" and p == "/v1/audio/transcriptions":
             # like the real one (TiinyOS 1.0.3, Parakeet): a WAV much over 90 s fails
-            if (self.multi or {}).get("sizes", {}).get("file", 0) > 44 + 100 * 32000 and (self.multi or {}).get("files", {}).get("file", "").endswith(".wav"):
+            if st.flags.get("no_language_hint") and (self.multi or {}).get("fields", {}).get("language") not in (None, "", "auto"):
+                # Parakeet on TiinyOS 0.1.60
+                self.send_json(400, {"error": {"message": "Language hints are not supported by the selected ASR model; use language=auto",
+                                               "type": "invalid_request_error"}})
+            elif (self.multi or {}).get("sizes", {}).get("file", 0) > 44 + 100 * 32000 and (self.multi or {}).get("files", {}).get("file", "").endswith(".wav"):
                 self.send_json(500, {"error": {"message": "Transcription failed: received 1000 (OK); then sent 1000 (OK)", "type": "model_error"}})
             else:
                 self.send_json(200, {"text": "fake transcript"})
