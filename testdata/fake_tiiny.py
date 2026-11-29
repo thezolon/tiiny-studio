@@ -5,7 +5,7 @@ Every request is recorded (minus the Authorization header): GET /__requests, POS
 POST /__flags {..} switches on test behaviour until the next reset: "fail" {path: [status, message]}, "delay" {path: seconds},
 "html" [paths] (answer 200 with a web page instead of JSON, like a login portal or proxy in the way),
 "closed_port", "no_music_gateway", "speech_text", "task_polls" N, "task_hold", "fail_stage" name, "rich_texture", "song_tracks",
-"disk_free_gb" N (free storage in /api/v1/sys/status; plenty by default), "no_disk" (sys/status without disk keys),
+"disk_free_gb" N (free storage in /api/v1/sys/storage; plenty by default), "no_disk" (sys/storage without its keys),
 "locked" (every request answers nginx's 502 page, like a Tiiny after a restart until TiinyOS unlocks it).
 "task_flaky" N / "artifact_flaky" N (the next N 3D task polls / artifact fetches answer 502), "ignore_cancel" (a 3D task that
 never stops), "image_warmup" N (the next N image requests fail like Qwen-Image just after loading), "cutout_png" (images
@@ -602,8 +602,13 @@ class Handler(BaseHTTPRequestHandler):
             with st.lock:
                 st.shutdowns += 1
             self.send_json(200, {"status": "ok", "message": "System shutdown will be initiated in seconds via D-Bus"})  # 0.1.37+
-        elif method == "GET" and p == "/api/v1/sys/status":
-            self.send_json(200, {"cpu": {"total_percent": 12.5}, "memory": {"usage_percent": 40.0}, "gpu": {}, "npus": [], "disk": self.disk()})
+        elif method == "GET" and p == "/api/v1/sys/status":  # removed in TiinyOS 0.1.60
+            self.send_json(404, {"detail": "Not Found"})
+        elif method == "GET" and p == "/api/v1/sys/storage":  # 0.1.39 and 0.1.60
+            d = self.disk()
+            if "total_bytes" in d:
+                d = {**d, "remaining_bytes": d["total_bytes"] - d["used_bytes"], "details": []}
+            self.send_json(200, {"status": "success", "data": d, "warns": []})  # the totals under data (0.1.60)
         elif method == "GET" and p == "/api/v1/sys/device_info":
             self.send_json(200, {"device_name": "Fake Tiiny"})
         elif method == "GET" and p == "/api/v1/sys/ac_power/":
