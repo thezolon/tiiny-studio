@@ -6,6 +6,274 @@
   "version": "2.0.0"
  },
  "paths": {
+  "/doc/contract": {
+   "get": {
+    "tags": [
+     "Document Parsing"
+    ],
+    "summary": "Doc Contract",
+    "operationId": "doc_contract_doc_contract_get",
+    "parameters": [
+     {
+      "name": "contract",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Contract version the caller needs; omit to just read the offer.",
+       "title": "Contract"
+      },
+      "description": "Contract version the caller needs; omit to just read the offer."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Doc Contract Doc Contract Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "BearerAuth": []
+     }
+    ]
+   }
+  },
+  "/doc/extract": {
+   "post": {
+    "tags": [
+     "Document Parsing"
+    ],
+    "summary": "Doc Extract",
+    "description": "Parse a PDF: `multipart file=` (scratch, TTL) or JSON `{\"source_id\": ...}`.",
+    "operationId": "doc_extract_doc_extract_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Doc Extract Doc Extract Post"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "BearerAuth": []
+     }
+    ]
+   }
+  },
+  "/doc/{doc_id}": {
+   "get": {
+    "tags": [
+     "Document Parsing"
+    ],
+    "summary": "Doc Meta",
+    "operationId": "doc_meta_doc__doc_id__get",
+    "parameters": [
+     {
+      "name": "doc_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Doc Meta Doc  Doc Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "BearerAuth": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "Document Parsing"
+    ],
+    "summary": "Doc Delete",
+    "operationId": "doc_delete_doc__doc_id__delete",
+    "parameters": [
+     {
+      "name": "doc_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Doc Delete Doc  Doc Id  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "BearerAuth": []
+     }
+    ]
+   }
+  },
+  "/doc/{doc_id}/pages": {
+   "get": {
+    "tags": [
+     "Document Parsing"
+    ],
+    "summary": "Doc Pages",
+    "operationId": "doc_pages_doc__doc_id__pages_get",
+    "parameters": [
+     {
+      "name": "doc_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Doc Id"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "First page, 1-based and inclusive",
+       "title": "From"
+      },
+      "description": "First page, 1-based and inclusive"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Last page, 1-based and inclusive",
+       "title": "To"
+      },
+      "description": "Last page, 1-based and inclusive"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Doc Pages Doc  Doc Id  Pages Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "BearerAuth": []
+     }
+    ]
+   }
+  },
   "/v1/backup": {
    "get": {
     "tags": [
@@ -699,6 +967,42 @@
        "default": false,
        "title": "Fast Mode"
       }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime",
+       "title": "Since"
+      },
+      "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime"
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime",
+       "title": "Until"
+      },
+      "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime"
      }
     ],
     "responses": {
@@ -845,6 +1149,42 @@
        "default": false,
        "title": "Fast Mode"
       }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime",
+       "title": "Since"
+      },
+      "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime"
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime",
+       "title": "Until"
+      },
+      "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime"
      }
     ],
     "responses": {
@@ -928,6 +1268,7 @@
      "Conversation Queue"
     ],
     "summary": "Upload Conversation",
+    "description": "Always 501 (#94) -- see ``ConversationService.upload``.",
     "operationId": "upload_conversation_kb_upload_conversation_post",
     "requestBody": {
      "content": {
@@ -940,12 +1281,13 @@
      "required": true
     },
     "responses": {
-     "200": {
-      "description": "Successful Response",
+     "501": {
+      "description": "Not implemented: passive conversation ingestion is disabled. Days are imported by MixinConversationImportWorker (kb_app/services/mixin_conversation_importer.py).",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/UploadConversationResponse"
+         "type": "null",
+         "title": "Response Upload Conversation Kb Upload Conversation Post"
         }
        }
       }
@@ -1646,6 +1988,42 @@
        "default": 0,
        "title": "Offset"
       }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime",
+       "title": "Since"
+      },
+      "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime"
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime",
+       "title": "Until"
+      },
+      "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime"
      }
     ],
     "responses": {
@@ -1709,6 +2087,42 @@
        "default": 0,
        "title": "Offset"
       }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime",
+       "title": "Since"
+      },
+      "description": "Hard time floor: '7d', 'YYYY-MM-DD' or ISO datetime"
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime",
+       "title": "Until"
+      },
+      "description": "Hard time ceiling: 'YYYY-MM-DD' (whole day) or ISO datetime"
      }
     ],
     "responses": {
@@ -3198,6 +3612,39 @@
       ],
       "title": "Summary Refinement Updated At"
      },
+     "summary_outcome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome"
+     },
+     "summary_outcome_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome Reason"
+     },
+     "summary_outcome_updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome Updated At"
+     },
      "published_to_sources": {
       "type": "boolean",
       "title": "Published To Sources"
@@ -3399,6 +3846,39 @@
        }
       ],
       "title": "Summary Refinement Updated At"
+     },
+     "summary_outcome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome"
+     },
+     "summary_outcome_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome Reason"
+     },
+     "summary_outcome_updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary Outcome Updated At"
      },
      "published_to_sources": {
       "type": "boolean",
@@ -3916,6 +4396,22 @@
      "total": {
       "type": "integer",
       "title": "Total"
+     },
+     "profile_available": {
+      "type": "boolean",
+      "title": "Profile Available",
+      "default": true
+     },
+     "profile_unavailable_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Unavailable Reason"
      }
     },
     "type": "object",
@@ -4348,8 +4844,31 @@
        }
       ],
       "title": "Memory Context Max Tokens"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until"
      }
     },
+    "additionalProperties": false,
     "type": "object",
     "required": [
      "question"
@@ -4398,6 +4917,18 @@
        }
       ],
       "title": "Citations"
+     },
+     "applied_time_filter": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied Time Filter"
      }
     },
     "type": "object",
@@ -4427,6 +4958,18 @@
      "count": {
       "type": "integer",
       "title": "Count"
+     },
+     "applied_time_filter": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied Time Filter"
      }
     },
     "type": "object",
@@ -4494,39 +5037,6 @@
      "time"
     ],
     "title": "UploadConversationRequest"
-   },
-   "UploadConversationResponse": {
-    "properties": {
-     "success": {
-      "type": "boolean",
-      "title": "Success"
-     },
-     "source_id": {
-      "type": "string",
-      "title": "Source Id"
-     },
-     "time": {
-      "type": "string",
-      "title": "Time"
-     },
-     "filename": {
-      "type": "string",
-      "title": "Filename"
-     },
-     "status": {
-      "type": "string",
-      "title": "Status"
-     }
-    },
-    "type": "object",
-    "required": [
-     "success",
-     "source_id",
-     "time",
-     "filename",
-     "status"
-    ],
-    "title": "UploadConversationResponse"
    },
    "UploadDebugInfo": {
     "properties": {
@@ -4649,6 +5159,11 @@
        }
       ],
       "title": "Recommended Unload Npu Usage"
+     },
+     "ocr_pending": {
+      "type": "boolean",
+      "title": "Ocr Pending",
+      "default": false
      }
     },
     "type": "object",
@@ -4913,6 +5428,22 @@
        }
       ],
       "title": "Filename"
+     },
+     "profile_available": {
+      "type": "boolean",
+      "title": "Profile Available",
+      "default": true
+     },
+     "profile_unavailable_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Unavailable Reason"
      }
     },
     "type": "object",
@@ -5097,6 +5628,10 @@
   {
    "name": "File Sources",
    "description": "File upload, source listing, source updates, and original file download endpoints."
+  },
+  {
+   "name": "Document Parsing",
+   "description": "Parse a PDF into pages without remembering it: results live in a TTL scratch area, never in the vault."
   },
   {
    "name": "User Context",
