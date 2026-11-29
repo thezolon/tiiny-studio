@@ -13,8 +13,10 @@ that changed or was added later names the version it was tested on. **Rechecked 
 | **app** | only seen in the TiinyOS desktop app's code; behaviour not checked |
 
 After a TiinyOS update, run `python tools/api_snapshot.py` (or `--check` to only compare): it refetches
-the device's specs, lists every added/removed/changed endpoint, regenerates
-[api/gateway.md](api/gateway.md) and [api/kb.md](api/kb.md), and probes the read-only routes below.
+the specs, lists every added/removed/changed endpoint, regenerates [api/kb.md](api/kb.md) and, since 0.1.60,
+[api/box.md](api/box.md) (the device's routes, from the TiinyOS PC Service on this computer; the app must be running),
+prints the TiinyOS version and probes the read-only routes below. [api/gateway.md](api/gateway.md) is the 0.1.39 list:
+the device stopped serving that spec in 0.1.60.
 
 ## Services and ports
 
