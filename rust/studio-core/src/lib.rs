@@ -30,6 +30,8 @@ pub fn version() -> &'static str {
 
 /// (when read, device url, direct access to the model ports) of device::direct_access
 type DirectCache = (Instant, String, Option<bool>);
+/// (when read, device url, TiinyOS version) of device::tiinyos
+type OsCache = (Instant, String, Option<String>);
 /// (when read, device url, (free GB, total GB)) of the Tiiny's storage
 type DiskCache = (Instant, String, Option<(f64, f64)>);
 /// entry id -> (text, vector)
@@ -44,6 +46,7 @@ pub struct AppState {
     /// The device runs one request at a time; every job (image, audio, 3D) takes this.
     pub device_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) direct_cache: Arc<Mutex<Option<DirectCache>>>,
+    pub(crate) os_cache: Arc<Mutex<Option<OsCache>>>,
     pub(crate) stats_cache: Arc<Mutex<Option<(Instant, serde_json::Value)>>>,
     /// (when read, device url, (free GB, total GB)) of the Tiiny's storage; see device::disk_space
     pub(crate) disk_cache: Arc<Mutex<Option<DiskCache>>>,
@@ -80,6 +83,7 @@ impl AppState {
             http: reqwest::Client::new(),
             device_lock: Arc::new(tokio::sync::Mutex::new(())),
             direct_cache: Arc::default(),
+            os_cache: Arc::default(),
             stats_cache: Arc::default(),
             disk_cache: Arc::default(),
             jobs: Arc::default(),

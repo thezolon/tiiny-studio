@@ -8,6 +8,9 @@
 - **Power off:** the Tiiny's Power off button did nothing on TiinyOS 0.1.60, which moved shutdown to a new route. The
   studio now uses it, and shows the button only while TiinyOS allows powering off (it can refuse, for example during an
   update). Older TiinyOS keeps working the old way.
+- **Speak:** on TiinyOS 0.1.60, which fixed the voice models' missing sentences, the studio speaks through the Tiiny's
+  gateway again, and the USB warning for MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and
+  VibeVoice-Realtime is gone. On 0.1.39 nothing changes: it still uses the voice model's own port and warns over USB.
 
 ## 0.7.2 (2026-11-22)
 

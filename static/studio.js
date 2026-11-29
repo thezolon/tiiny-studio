@@ -106,7 +106,7 @@ const UNLOCK_HOW = "Open the TiinyOS app once (or run \"tiiny login\" with the T
 async function loadModels(quiet = false) {
   try {
     const j = await api("/api/catalog");
-    S.allModels = j.models || []; S.npu = j.npu || S.npu; S.directAccess = j.direct_access;
+    S.allModels = j.models || []; S.npu = j.npu || S.npu; S.directAccess = j.direct_access; S.tiinyos = j.tiinyos;
     if (typeof noteActiveDevice === "function") noteActiveDevice(j.device, j.last_switch);
     S.models = S.allModels.filter((m) => m.workspace === "image");
     S.others = S.allModels.filter((m) => m.workspace !== "image");
