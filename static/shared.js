@@ -515,6 +515,8 @@ function createRecorder(onLevel) {
   let rec, stream, chunks = [], raf, analyser;
   return {
     async start() {
+      // undefined outside a secure context, or in a desktop window whose app doesn't declare microphone use
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("this window has no microphone access. Use Upload instead");
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       rec = new MediaRecorder(stream); chunks = [];
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
