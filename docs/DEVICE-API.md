@@ -2,12 +2,13 @@
 
 Everything the Tiiny Pocket answers on the network, in one place. Collected from 2026-10-25 against
 **TiinyOS 0.1.35** (device system API 0.1.0, knowledge base 2.0.0) and kept current through **0.1.38**; an entry
-that changed or was added later names the version it was tested on. Four sources, marked per endpoint:
+that changed or was added later names the version it was tested on. **Rechecked 2026-11-29 on TiinyOS 0.1.60**
+(desktop app 1.1.0), a big change: read "TiinyOS 0.1.60" under Known quirks first. Four sources, marked per endpoint:
 
 | mark | meaning |
 |---|---|
 | **tested** | called and checked by Tiiny Studio or while building it |
-| **spec** | in an OpenAPI spec the device publishes (exact paths and schemas) |
+| **spec** | in an OpenAPI spec the device or the PC Service publishes (exact paths and schemas) |
 | **docs** | in Tiiny's developer docs (dev.tiiny.ai), with example requests |
 | **app** | only seen in the TiinyOS desktop app's code; behaviour not checked |
 
@@ -20,27 +21,33 @@ the device's specs, lists every added/removed/changed endpoint, regenerates
 | port | service | reachable over | notes |
 |---|---|---|---|
 | **80** | gateway: routes to everything below | Wi-Fi/LAN and USB | the only port you normally need |
-| 80 `/api/v1/sys`, `/api/v1/account`, `/api/v1/apps`, `/api/v1/webapp`, `/api/v1/chat/history` | system & account service (FastAPI) | " | **spec**: `/openapi.json`, `/docs` → [api/gateway.md](api/gateway.md) |
+| 80 `/api/v1/sys`, `/api/v1/account`, `/api/v1/apps`, `/api/v1/webapp`, `/api/v1/chat/history` | system & account service (FastAPI) | " | up to 0.1.39 **spec**: `/openapi.json`, `/docs` → [api/gateway.md](api/gateway.md) (the 0.1.39 list). **0.1.60: `/openapi.json`, `/docs`, `/redoc` 404**; of `/api/v1/sys` only `device_info`, `storage`, `ac_power/` still answer |
+| 80 `/services/<backend>/…` | **new in 0.1.60**: one prefix per backend: `model`, `kb`, `chat-history`, `hardware-upgrade`, `wifi`, `tts`, `connector`, `agent-services`, `auth`, `title-model`, `backup`, `presenton` | " | **spec** (PC Service `/docs/box-openapi`, 348 paths); GETs **tested** 2026-11-29: the same answer as the old route where one exists (`/services/model/api/v1/models/running` = `/api/v1/models/running`). `presenton` answers 404 when its app isn't running |
+| 80 `/upgrade/api/v2/…` (= `/services/hardware-upgrade/api/v2/…`) | **new in 0.1.60**: upgrade service v2: device state and version, power, update jobs, metrics | " | **spec** (`/docs/box-openapi`); GETs **tested** (see System and power) |
 | 80 `/api/v1/models`, `/api/v1/npu`, `/v1/*`, `/api/tags`, `/api/chat` | model service (also on 8800 on the device) | " | no published spec; documented below |
 | 80 `/kb/*` | knowledge base / vault ("SimpleMem") | " | **spec**: `/kb/openapi.json`, `/kb/docs` → [api/kb.md](api/kb.md) |
 | 80 `/v1/config`, `/v1/<connector>/…`, `/v1/mcp/…` | on-device assistant: connectors and MCP | " | **docs** |
 | 80 `/api/services` | app services (Tiiny App Farm) | " | **docs**/**app** |
 | dynamic | each loaded model's own container | Wi-Fi/LAN only | port from `GET /api/v1/models/running`; no auth |
 | 8800 | model service directly | on the device only | the docs use `:8800`; not reachable from the network |
-| 5555 | upgrade/OTA service | on the device only | `/api/upgrade/*` |
+| 5555 | upgrade/OTA service | on the device only | `/api/upgrade/*`; since 0.1.60 its v2 API is reachable through port 80 (`/upgrade/api/v2/…`) |
+| 60000 on the **PC** | TiinyOS PC Service (`http://127.0.0.1:60000`, desktop app 1.1.0) | the PC running TiinyOS | **new in 0.1.60**: forwards the same routes to the Tiiny with the same key (**tested**: every GET checked gave the same status on both). Its own extras: `/version`, `/status`, `/devices_list`, `/account/auth_keys`, `/file_bridge/*`, `/health`; Swagger at `/docs`, specs at `/docs/openapi` (375 paths) and `/docs/box-openapi` (348, the device's external routes) |
 | 39218 | discovery metadata `GET /device.json` | Wi-Fi/LAN | no auth; names, addresses, USB link details |
 | 39217/udp | discovery broadcast (`GADGET_DISCOVER_V1`) | LAN | `_gadget._tcp` mDNS/DNS-SD too |
 | 9109 | community NPU dashboard + `/metrics` (optional, not part of TiinyOS) | Wi-Fi/LAN | only if installed on the device |
 | 3588 | open on the USB link only | USB | purpose unknown; not listed in device.json |
 
-**Interactive docs:** only two services publish them: `/docs` and `/redoc` (system & account) and
+**Interactive docs (0.1.60):** the device's own `/docs`, `/redoc` and `/openapi.json` answer 404; `/kb/docs` and
+`/kb/openapi.json` still work. The full route lists now come from the PC Service: `/docs/openapi` and
+`/docs/box-openapi` on `127.0.0.1:60000`. `box-openapi` leaves out the model service (`/api/v1/models/*`, `/v1/*`,
+the Ollama routes): those still have no spec anywhere. **Up to 0.1.39:** only two services published them: `/docs` and `/redoc` (system & account) and
 `/kb/docs`, `/kb/redoc` (vault). Models/inference, the assistant's connectors and `/api/services` have no
 docs or spec (`/v1/docs` 404); model containers vary (Foundation-1 has `/openapi.json`, the llama.cpp chat
 container doesn't). The pages need the API key for "Try it out" calls.
 
 **Auth:** `Authorization: Bearer <API key>` on port 80 (the key TiinyOS shows; the device accepts more
 than one). The Anthropic-style route also accepts `x-api-key` (**tested**); no key → 401. Discovery (39218) and model containers
-need no key. **Until the TiinyOS desktop app connects after the device boots, port 80 answers 502 on
+need no key (**re-tested** 0.1.60: no key → 401 on port 80 and on the PC Service). **Until the TiinyOS desktop app connects after the device boots, port 80 answers 502 on
 every route** (TiinyOS "Auto Start" avoids this).
 
 **Host names** (TiinyOS maps them to the device): `openai.api.tiiny`, `anthropic.api.tiiny`,
@@ -51,18 +58,22 @@ too (**tested**).
 
 | method | path | what | mark |
 |---|---|---|---|
-| POST | `/api/v1/sys/shutdown/` | power off (empty body). Replies `{"status":"ok","message":"System shutdown will be initiated in seconds via D-Bus"}` (0.1.36 and earlier: `…via host API`); off within ~10 s. **Broken in TiinyOS 0.1.36** (same reply, the device stays on); **fixed in 0.1.37** (tested over USB and Wi-Fi, 2026-10-29) | **tested** |
-| POST | `/api/v1/sys/reboot/` | restart (empty body) → `{"status":"ok","message":"System reboot will be initiated in seconds via D-Bus"}`; the device reboots (uptime resets) and is back in ~1 min, then port 80 is 502 until `tiiny login` (Known quirks). Tested 2026-11-28, 0.1.39 | **tested** |
+| POST | `/upgrade/api/v2/device/shutdown`, `/upgrade/api/v2/device/reboot` | **0.1.60 power off / restart** (no body; `202`, or `503` while not allowed). Offered when `GET /upgrade/api/v2/device` lists it in `data.allowed_actions` (`download`, `install`, `clear_cache`, `switch_env`, `reboot`, `shutdown` on 2026-11-29). Not called yet: the routes exist (GET → 405) | **spec** |
+| GET | `/upgrade/api/v2/device` | **0.1.60: the TiinyOS version** (`data.versions.current`, e.g. `"0.1.60"`), `activity.status` (idle…), `health.status`, `network.status`, `reboot_pending`, `allowed_actions`, `backend_connectivity` (can it reach the update server) | **tested** (0.1.60) |
+| GET | `/upgrade/api/v2/metrics`, `/health`, `/versions`, `/jobs`, `/jobs/current`, `/history` | system load (`data.system.cpu_percent`, `memory_total_bytes`, `memory_available_bytes`, `load_average`); the service's own version; available versions; update jobs | **tested** (0.1.60) |
+| GET | `/services/hardware-upgrade/status` | `data.current_version`, `available_version`, `update_available`, `upgrade_process` (status, step, target) | **tested** (0.1.60) |
+| POST | `/api/v1/sys/shutdown/` | **removed in 0.1.60** (404; use the v2 route above). Up to 0.1.39: power off (empty body). Replies `{"status":"ok","message":"System shutdown will be initiated in seconds via D-Bus"}` (0.1.36 and earlier: `…via host API`); off within ~10 s. **Broken in TiinyOS 0.1.36** (same reply, the device stays on); **fixed in 0.1.37** (tested over USB and Wi-Fi, 2026-10-29) | **tested** |
+| POST | `/api/v1/sys/reboot/` | **removed in 0.1.60** (404; use the v2 route above). Up to 0.1.39: restart (empty body) → `{"status":"ok","message":"System reboot will be initiated in seconds via D-Bus"}`; the device reboots (uptime resets) and is back in ~1 min, then port 80 is 502 until `tiiny login` (Known quirks). Tested 2026-11-28, 0.1.39 | **tested** |
 | GET / POST | `/api/v1/sys/ac_power/` | power on automatically when plugged in: GET → `{"status","ac_power": bool}`; POST `{"switch": 0\|1}` | **tested** (GET), **app** (POST) |
-| GET | `/api/v1/sys/status` | live `cpu`, `memory`, `gpu`, `npus`, `disk` (the top-level keys, 0.1.39); `disk` = `{total_bytes, used_bytes}` | **tested** |
-| GET | `/api/v1/sys/performance` | request timings per endpoint: `summary`, `endpoints` (`limit`, `sort_by`, `include_stats_endpoint`) | **tested** |
-| GET | `/api/v1/sys/device_info` | cpu, gpu, dnpu, ram, storage, network, versions, device name, settings | **tested** |
+| GET | `/api/v1/sys/status` | **removed in 0.1.60** (404 on the device and the PC Service). Replacements: CPU and memory in `/api/v1/npu/status` (`cpu.total_percent`, `memory.usage_percent`) or `/upgrade/api/v2/metrics`; disk in `/api/v1/sys/storage`; no GPU figure any more. Up to 0.1.39: live `cpu`, `memory`, `gpu`, `npus`, `disk`; `disk` = `{total_bytes, used_bytes}` | **tested** |
+| GET | `/api/v1/sys/performance` | **removed in 0.1.60** (404). Up to 0.1.39: request timings per endpoint: `summary`, `endpoints` (`limit`, `sort_by`, `include_stats_endpoint`) | **tested** |
+| GET | `/api/v1/sys/device_info` | cpu, gpu, dnpu, ram, storage, network. **0.1.60:** no version, device name or settings any more (`tiiny_os`, `version`, `device_name`, `setting` gone; `sn`, `sku_number` new; `device_model_name` "Tiiny Pocket"): get the version from `/upgrade/api/v2/device` | **tested** (0.1.60) |
 | POST | `/api/v1/sys/setting` | change a device setting | **spec** |
 | POST | `/api/v1/sys/base_urls` | runtime base URLs | **spec** |
-| GET | `/api/v1/sys/storage` (tested, see Models), `/storage/llm` (`{total_size, models: []}` on 0.1.39), `/storage/agent` | storage use | **tested** / **spec** |
+| GET | `/api/v1/sys/storage` (tested, see Models), `/storage/llm` (`{total_size, models: []}` on 0.1.39; **404 in 0.1.60**), `/storage/agent` | storage use | **tested** / **spec** |
 | DELETE | `/api/v1/sys/storage/agent/{agent_name}` | delete an agent's data | **spec** |
-| GET/POST | `/api/v1/sys/wifi/wifi_list`, `wifi_connect`, `wifi_disconnect`, `connection_status`, `connection_switch`, `wifi_change`, `wifi_auto_connect` | Wi-Fi setup | **docs**/**app** — 404 on port 80 over Wi-Fi (2026-10-25); probably USB/first-setup only |
-| GET | `/api/v1/npu/status` | NPU memory budget and utilisation (util only while a model is loaded) | **tested** |
+| GET/POST | `/api/v1/sys/wifi/wifi_list`, `wifi_connect`, `wifi_disconnect`, `connection_status`, `connection_switch`, `wifi_change`, `wifi_auto_connect` | Wi-Fi setup | **docs**/**app** — 404 on port 80 over Wi-Fi (2026-10-25); probably USB/first-setup only. **0.1.60:** under `/services/wifi/api/v1/sys/wifi/…` (`wifi_list` 200 **tested**, the rest **spec**) and `/services/wifi/api/v1/sys/network` (`interfaces`, `status`; **tested**) |
+| GET | `/api/v1/npu/status` | NPU memory budget and utilisation (util only while a model is loaded). **0.1.60:** `hm_smi_available`, `devices[]` (empty with nothing loaded), `cpu.total_percent`, `memory.usage_percent`, `occupants[]`, `npu.status` ("ready") | **tested** (0.1.60) |
 | GET | `:39218/device.json` | discovery: device name, IPv4/IPv6, USB network (`usb.network`, `device_ip`, `host_ip`), metadata URLs | **tested** |
 | POST | `:5555/api/upgrade/check`, `download_and_ota_prepare?target_version=`, `upgrade_to?target_version=prepared`, `pause_prepare`, `resume_prepare`, `reboot`; GET `status`, `status/v2` | firmware updates | **docs**/**app** (on-device only) |
 
@@ -73,7 +84,7 @@ All through port 80 (the model service). `{id}` is the URL-encoded model id, e.g
 | method | path | what | mark |
 |---|---|---|---|
 | GET | `/api/v1/models/?including_downloading=false` | installed models: `id`, `status` (running/stopped…), `type`, `input`, `supported` (e.g. `Image Editing`, `Tool Use`), `npu_usage` (% of NPU), `load_time`, `desc` | **tested** |
-| GET | `/api/v1/models/running` | top-level `running`/`pending` are lists of model-id **strings**; `instances.running[]` has the detail per instance: `instance_id`, `model_id`, `port`, `status`, `progress`, `npu_usage`, `last_inference_time`. **Readiness gotcha:** an id shows in `running` while it is still loading — inference (incl. `/api/generate`) answers `"<id>" is not loaded` until that instance reads `status: running` **and** `progress: 100.0`, so poll the instance, not the string list (tested 2026-11-28, 0.1.39) | **tested** |
+| GET | `/api/v1/models/running` | top-level `running`/`pending` are lists of model-id **strings**; `instances.running[]` has the detail per instance: `instance_id`, `model_id`, `port`, `status`, `progress`, `npu_usage`, `last_inference_time`. **Readiness gotcha:** an id shows in `running` while it is still loading — inference (incl. `/api/generate`) answers `"<id>" is not loaded` until that instance reads `status: running` **and** `progress: 100.0`, so poll the instance, not the string list (tested 2026-11-28, 0.1.39; the response shape is the same on 0.1.60, the gotcha not rechecked) | **tested** |
 | GET | `/api/v1/models/{id}/unload_candidate` | does it fit? `unload_required`, `model_id[]` to unload, `npu_required/available` | **tested** |
 | POST | `/api/v1/models/{id}/launch` `{"model_id": id}` | load (async; poll `running`) | **tested** |
 | POST | `/api/v1/models/{id}/launch/stream` | load with progress stream | **app** |
@@ -84,7 +95,7 @@ All through port 80 (the model service). `{id}` is the URL-encoded model id, e.g
 | POST | `/api/v1/models/{id}/pause_download` (empty body) | pause a download: `{"message": "… download paused successfully.", "status": "download_stop", "progress": 28.06, …}`; the list shows `status: download_stop`. A second pause is no error: 200 `{"message": "Model … is not currently downloading.", "status": "download_stop", …}`. **Resume** = `POST …/download` again: it continues from where it stopped (the progress may drop a little) | **tested** (0.1.39, 2026-11-21 and 22) |
 | POST | `/api/v1/models/{id}/interrupt`; `/api/v1/models/interrupt_all` | **not a download cancel**: only stops an in-flight chat reply (`"No in-flight chat completion found"`); a download keeps going. To cancel one, pause it and `DELETE` it (the studio does): `DELETE` of a paused download answers `deleted finish.` and the row is gone at once (**tested** 2026-11-21); so does `DELETE` of one that is still downloading (not paused first: 200, gone at once and stays gone, **tested** 2026-11-22) | **tested** (0.1.39) |
 | GET | `/api/v1/models/storage` | disk use per model: `data.models[]` with `model_id`, `size_bytes`, `docker_*_size`; totals (`total_size_bytes`, shared/unique) | **tested** (0.1.39) |
-| GET | `/api/v1/sys/storage` | `total_bytes`, `used_bytes`, `remaining_bytes`, `details[]` (`name`, `size_bytes`); the same totals are in `GET /api/v1/sys/status` under `disk` (`total_bytes`, `used_bytes`) | **tested** (0.1.39) |
+| GET | `/api/v1/sys/storage` | `total_bytes`, `used_bytes`, `remaining_bytes`, `details[]` (`name`, `size_bytes`); up to 0.1.39 the same totals were also in `GET /api/v1/sys/status` under `disk` (gone in 0.1.60) | **tested** (0.1.60) |
 | DELETE | `/api/v1/models/{id}` | delete a downloaded model: `{"message": "Model … deleted finish."}`; the id keeps its `/`. What the device does with a model that is loaded is **not verified** (the fake refuses it with 409: a guess) | **tested** (0.1.39) |
 | GET | `/api/v1/models/online_models` | the Model Store: a bare list, keyed by `model_id`; `name`, `type`, `params`, `npu_usage`, `desc`, `supported`, `context_window`, `recommend_rank`, `status` (`downloaded`/`not_downloaded`), `progress`, `need_update`, `version_label`; `tags[]`: `size` (bytes, the download), `version`, `update_title`, `update_desc` | **tested** |
 | POST | `/api/v1/models/import`, `/import/inspect`; GET `/import/toolkits` | import a custom model (checks toolkit support) | **docs**/**app** |
@@ -129,7 +140,7 @@ The **device handles one request at a time**; parallel requests to different mod
 | POST | `/api/chat` | Ollama chat | **docs** |
 | GET | `/api/tags` | Ollama model list (all installed models) | **tested** |
 | POST | `/api/generate` | Ollama generate (`{model, prompt, stream:false, options:{num_predict,…}}`, `think:false` to skip reasoning). Reply carries timing: `eval_count` + `eval_duration` (ns) = decode tokens and time, so `eval_count/eval_duration` = decode tok/s, plus `prompt_eval_count`/`prompt_eval_duration` and `total_duration` — the clean way to benchmark a model's decode speed (and from it, effective NPU memory bandwidth = model bytes × tok/s) | **tested** (0.1.39) |
-| GET | `/api/ps` | Ollama "running models": `name`, `size` (bytes), `context_length`, `expires_at` | **tested** (0.1.39) |
+| GET | `/api/ps` | Ollama "running models": `name`, `size` (bytes), `context_length`, `expires_at` | **tested** (0.1.39; answers 200 on 0.1.60) |
 
 ## Model containers (direct, Wi-Fi/LAN only, no auth)
 
@@ -255,6 +266,25 @@ From Tiiny's docs (**docs**), not tested here.
 
 ## Known quirks (TiinyOS 0.1.35 to 0.1.38)
 
+- **TiinyOS 0.1.60** (desktop app 1.1.0, device update of 2026-11-29; checked 2026-11-29 with GET probes of every
+  route in the PC Service's specs on port 80 and on `127.0.0.1:60000`, a full `api_test.py` run (20/22: both failures
+  the script's own use of removed routes) and `tts_check.py` in tiiny-api-notes):
+  - **Gone:** `/openapi.json`, `/docs`, `/redoc` on port 80; `/api/v1/sys/status`, `/sys/performance`,
+    `/sys/storage/llm`; **`/api/v1/sys/shutdown/` and `/reboot/`** (power is now `POST /upgrade/api/v2/device/shutdown`
+    or `/reboot`, see System and power); the version, device name and settings in `/api/v1/sys/device_info`.
+  - **Still on port 80, unchanged:** the model service (`/api/v1/models/*`, `/api/v1/npu/status`, `/v1/*`, Ollama
+    `/api/tags`, `/api/ps`), `/kb/*` (+ `/kb/docs`, `/kb/openapi.json`), `/api/services`, `/api/v1/sys/device_info`,
+    `/sys/storage`, `/sys/ac_power/`. The new `/services/<backend>/…` prefixes answer the same as the old routes.
+  - **New:** the version at `GET /upgrade/api/v2/device` (`data.versions.current`); `GET /health`; five vault
+    `/doc/*` routes (see [api/kb.md](api/kb.md)); the PC Service front on `127.0.0.1:60000`.
+  - **Fixed:** the voice-model sentence bug below; GLM-OCR through `/v1/chat/completions` (`/v1/ocr` answers 400 and
+    names that route); an unknown `voice` answers 400 instead of 500.
+  - **New quirk:** Parakeet refuses a language hint (400 "Language hints are not supported by the selected ASR model;
+    use language=auto"): send `language: auto` or leave it out.
+  - **What it breaks in the studio (not fixed yet):** power off (`routes.rs` calls `/api/v1/sys/shutdown/`), the storage
+    figure (`device.rs` reads `/api/v1/sys/status`; `/api/v1/sys/storage` has the same totals), anything showing the
+    TiinyOS version from `device_info`, and transcription with Parakeet when a language is set (`transcribe.rs`).
+
 - One request at a time; images are one per request (`n` > 1 fails).
 - Port 80 returns 502 until the TiinyOS app has connected since boot (or `tiiny login` from the Tiiny CLI has run).
 - Over USB only port 80 (and 3588) is open: no model ports, so no GLM-OCR and no SongGeneration direct
@@ -289,7 +319,10 @@ From Tiiny's docs (**docs**), not tested here.
   2026-11-22): `POST /v1/audio/speech` with the store id answers a WAV. It refuses `speed` other than 1.0 (400 "Unsupported
   speed: 1.2. Only 1.0 is supported") although its capabilities report `support_speed`; the studio sends no `speed`. MOSS-TTS-Nano speaks with `voice: default`; cloning fails (the gateway demands
   `ref_text`, the container refuses it).
-- **Five voice models lose sentences through the gateway** (tested 2026-11-22, 0.1.39, model builds 20261106;
+- **Fixed in 0.1.60** (tested 2026-11-29, same model builds, `tts_check.py --repeat 2`): every voice model answers
+  200 through the gateway and gives the same audio as its own port, with and without `stream`; one sentence works.
+  What follows is how it was on 0.1.39.
+  **Five voice models lost sentences through the gateway** (tested 2026-11-22, 0.1.39, model builds 20261106;
   repro: `python tools/tts_check.py` in tiiny-api-notes, which transcribes every clip with Parakeet).
   Affected: MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime-0.5B. Through
   `POST /v1/audio/speech` on :80:
@@ -308,7 +341,7 @@ From Tiiny's docs (**docs**), not tested here.
 
   **The studio's speech job** (`run_speech` / `speech.rs`) uses the model's own port first wherever the link reaches it,
   and the gateway only when it can't (USB) or the own port fails. Over USB the Speak panel warns when one of these five
-  is picked and suggests Kokoro-82M or Supertonic-3.
+  is picked and suggests Kokoro-82M or Supertonic-3. On 0.1.60 neither is needed any more (whether to keep them is open).
 - **Thinking** (tested 2026-10-30, 0.1.38): follow the model's `thinking` object, not its name. `toggleable` models
   (Qwen3.5/3.6) switch with `chat_template_kwargs.enable_thinking` (off: no reasoning, ~10x faster); `reasoning_effort`
   changes nothing for them. gpt-oss (`toggleable: false`, levels low/medium/high) reasons whatever it's sent and no longer
