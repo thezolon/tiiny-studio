@@ -6,6 +6,12 @@ use super::audio::{asr_parts, strip, to_asr_wav, wav_seconds};
 use super::{decode_uri, err, http_bytes, json_reply, multipart, save};
 use crate::jobs::{Ctx, JobError, JobResult};
 
+/// The device's answer to a language hint the model can't take (Parakeet, TiinyOS 0.1.60).
+fn refuses_hint(res: &Value) -> bool {
+    let msg = err(res).to_lowercase();
+    msg.contains("language=auto") || msg.contains("language hints are not supported")
+}
+
 pub async fn run(ctx: Ctx) -> JobResult {
     let req = &ctx.req;
     let (ctype, audio) = decode_uri(req.get("audio").and_then(Value::as_str).unwrap_or(""))?;
@@ -47,16 +53,31 @@ pub async fn run(ctx: Ctx) -> JobResult {
     for (i, (name, data, kind)) in parts.iter().enumerate() {
         ctx.update(json!({"message": if parts.len() > 1 { format!("Transcribing, part {} of {}", i + 1, parts.len()) } else { "Transcribing".to_string() },
                           "progress": i * 100 / parts.len()}));
-        let (body, mp) = multipart(&fields, &[("file", (name, data.as_slice(), kind.as_str()))]);
         // a few times the clip's length, not an hour: the device may never answer
         let secs = wav_seconds(data).ok().flatten().unwrap_or(600.0);
         let timeout = (120.0 + secs * 3.0).min(900.0) as u64;
-        let (code, res) = cancellable(
-            &ctx,
-            http_bytes(&ctx, "POST", &url, Some((body, mp)), timeout, true),
-        )
-        .await??;
-        let (code, res) = json_reply(code, res)?;
+        let (code, res) = loop {
+            let (body, mp) =
+                multipart(&fields, &[("file", (name, data.as_slice(), kind.as_str()))]);
+            let (code, res) = cancellable(
+                &ctx,
+                http_bytes(&ctx, "POST", &url, Some((body, mp)), timeout, true),
+            )
+            .await??;
+            let (code, res) = json_reply(code, res)?;
+            // Parakeet refuses a language hint on TiinyOS 0.1.60 (400 "Language hints are not supported by the
+            // selected ASR model; use language=auto"): ask again with "auto", and keep it for the other parts
+            if code == 400 && refuses_hint(&res) {
+                if let Some(f) = fields
+                    .iter_mut()
+                    .find(|(k, v)| *k == "language" && v != "auto")
+                {
+                    f.1 = "auto".to_string();
+                    continue;
+                }
+            }
+            break (code, res);
+        };
         if code != 200 || res.get("text").is_none() {
             return Err(JobError(err(&res)));
         }
