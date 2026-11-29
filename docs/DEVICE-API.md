@@ -52,7 +52,7 @@ too (**tested**).
 | method | path | what | mark |
 |---|---|---|---|
 | POST | `/api/v1/sys/shutdown/` | power off (empty body). Replies `{"status":"ok","message":"System shutdown will be initiated in seconds via D-Bus"}` (0.1.36 and earlier: `…via host API`); off within ~10 s. **Broken in TiinyOS 0.1.36** (same reply, the device stays on); **fixed in 0.1.37** (tested over USB and Wi-Fi, 2026-10-29) | **tested** |
-| POST | `/api/v1/sys/reboot/` | restart | **spec** |
+| POST | `/api/v1/sys/reboot/` | restart (empty body) → `{"status":"ok","message":"System reboot will be initiated in seconds via D-Bus"}`; the device reboots (uptime resets) and is back in ~1 min, then port 80 is 502 until `tiiny login` (Known quirks). Tested 2026-11-28, 0.1.39 | **tested** |
 | GET / POST | `/api/v1/sys/ac_power/` | power on automatically when plugged in: GET → `{"status","ac_power": bool}`; POST `{"switch": 0\|1}` | **tested** (GET), **app** (POST) |
 | GET | `/api/v1/sys/status` | live `cpu`, `memory`, `gpu`, `npus`, `disk` (the top-level keys, 0.1.39); `disk` = `{total_bytes, used_bytes}` | **tested** |
 | GET | `/api/v1/sys/performance` | request timings per endpoint: `summary`, `endpoints` (`limit`, `sort_by`, `include_stats_endpoint`) | **tested** |
@@ -73,7 +73,7 @@ All through port 80 (the model service). `{id}` is the URL-encoded model id, e.g
 | method | path | what | mark |
 |---|---|---|---|
 | GET | `/api/v1/models/?including_downloading=false` | installed models: `id`, `status` (running/stopped…), `type`, `input`, `supported` (e.g. `Image Editing`, `Tool Use`), `npu_usage` (% of NPU), `load_time`, `desc` | **tested** |
-| GET | `/api/v1/models/running` | running instances, each container's `port` | **tested** |
+| GET | `/api/v1/models/running` | top-level `running`/`pending` are lists of model-id **strings**; `instances.running[]` has the detail per instance: `instance_id`, `model_id`, `port`, `status`, `progress`, `npu_usage`, `last_inference_time`. **Readiness gotcha:** an id shows in `running` while it is still loading — inference (incl. `/api/generate`) answers `"<id>" is not loaded` until that instance reads `status: running` **and** `progress: 100.0`, so poll the instance, not the string list (tested 2026-11-28, 0.1.39) | **tested** |
 | GET | `/api/v1/models/{id}/unload_candidate` | does it fit? `unload_required`, `model_id[]` to unload, `npu_required/available` | **tested** |
 | POST | `/api/v1/models/{id}/launch` `{"model_id": id}` | load (async; poll `running`) | **tested** |
 | POST | `/api/v1/models/{id}/launch/stream` | load with progress stream | **app** |
@@ -128,6 +128,8 @@ The **device handles one request at a time**; parallel requests to different mod
 | GET | `/v1/models` | model list in Anthropic format | probed |
 | POST | `/api/chat` | Ollama chat | **docs** |
 | GET | `/api/tags` | Ollama model list (all installed models) | **tested** |
+| POST | `/api/generate` | Ollama generate (`{model, prompt, stream:false, options:{num_predict,…}}`, `think:false` to skip reasoning). Reply carries timing: `eval_count` + `eval_duration` (ns) = decode tokens and time, so `eval_count/eval_duration` = decode tok/s, plus `prompt_eval_count`/`prompt_eval_duration` and `total_duration` — the clean way to benchmark a model's decode speed (and from it, effective NPU memory bandwidth = model bytes × tok/s) | **tested** (0.1.39) |
+| GET | `/api/ps` | Ollama "running models": `name`, `size` (bytes), `context_length`, `expires_at` | **tested** (0.1.39) |
 
 ## Model containers (direct, Wi-Fi/LAN only, no auth)
 
