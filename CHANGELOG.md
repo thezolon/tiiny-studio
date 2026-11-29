@@ -5,6 +5,9 @@
 **Fixed (TiinyOS 0.1.60)**
 - **Storage:** the Tiiny's free space showed nothing and the low-space guard before a job was off, because TiinyOS 0.1.60
   removed the route the studio read it from. It now comes from the storage route that 0.1.39 and 0.1.60 both have.
+- **Power off:** the Tiiny's Power off button did nothing on TiinyOS 0.1.60, which moved shutdown to a new route. The
+  studio now uses it, and shows the button only while TiinyOS allows powering off (it can refuse, for example during an
+  update). Older TiinyOS keeps working the old way.
 
 ## 0.7.2 (2026-11-22)
 
