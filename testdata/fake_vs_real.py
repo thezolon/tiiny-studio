@@ -13,7 +13,8 @@ sys.path.insert(0, str(ROOT / "testdata"))
 import fake_tiiny  # noqa: E402
 
 PATHS = ["/v1/models", "/api/v1/models/?including_downloading=false", "/api/v1/models/?including_downloading=true", "/api/v1/models/running", "/api/v1/models/online_models",
-         "/api/v1/npu/status", "/api/v1/sys/status", "/api/v1/sys/device_info", "/api/v1/sys/ac_power/"]
+         "/api/v1/npu/status", "/api/v1/sys/storage", "/api/v1/sys/device_info", "/api/v1/sys/ac_power/",
+         "/upgrade/api/v2/device"]  # TiinyOS 0.1.60 removed /api/v1/sys/status; v2/device is 404 on 0.1.39
 
 
 def device():
