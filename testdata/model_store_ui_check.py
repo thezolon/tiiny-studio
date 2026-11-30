@@ -3,7 +3,7 @@ progress, delete, Update all one after another, cancel (never announced as finis
 one runs, remove one, clear all), cancelling a queued update (that model shows as missing, the queue goes on), and the
 update confirm in the updates list.
 Needs: pip install playwright==1.64.1 && python -m playwright install chromium. Never contacts a real device.
-Usage: python testdata/model_store_ui_check.py [--server rust|python]   (see ui_server.py). Also fails on JavaScript errors."""
+Usage: python testdata/model_store_ui_check.py [--server rust]   (see ui_server.py). Also fails on JavaScript errors."""
 import shutil
 import sys
 import tempfile

@@ -1,7 +1,7 @@
 """Parity check for the Rust document reader: every file in testdata/docs/ (plus a few built-in edge cases)
 goes through Python's extract.extract and studio-core's extract (the `extract` example), and the two results
 must be identical: same parts, or the same ExtractError message. Where Python raises some other exception
-(server.py answers "Couldn't read this file (...)"), Rust only has to fail too.
+(the studio answers "Couldn't read this file (...)"), Rust only has to fail too.
 Runs make_docs.py first when testdata/docs/ is missing. Usage: python extract_parity.py   (exit 1 on any diff)"""
 import io
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE))
 import extract  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -232,7 +232,7 @@ def run_python(name, data):
         return ("ok", json.loads(json.dumps(extract.extract(name, data))))  # as the browser receives it (surrogate pairs join)
     except extract.ExtractError as e:
         return ("error", str(e))
-    except Exception as e:  # server.py: "Couldn't read this file (Name)."
+    except Exception as e:  # the studio: "Couldn't read this file (Name)."
         return ("fail", type(e).__name__)
 
 

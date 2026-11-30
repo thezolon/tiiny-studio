@@ -25,7 +25,6 @@ questions. Logs and screenshots help; please leave out API keys and your network
 | Headless server / Docker | `rust/studio-server` |
 | Desktop app (Tauri) | `rust/studio-desktop` |
 | The UI (plain JavaScript, no build step) | `static/` |
-| The original Python server (kept for now; not tested any more, and without 0.7.1's network protections) | `server.py`, `media.py`, `chat.py`, `extract.py` |
 | What the Tiiny's API does, as found by testing | `docs/DEVICE-API.md` |
 | A fake Tiiny and the tests | `testdata/` |
 
@@ -35,12 +34,12 @@ folder, so they stay apart from the app.
 ### Running and testing
 
 - Run it: `cd rust && cargo run -p studio-server`, then open <http://localhost:7860>. A change in `static/` is built
-  into the Rust server, so rebuild after editing it (`python server.py` serves `static/` directly).
+  into the Rust server, so rebuild after editing it.
 - No Tiiny needed: `python testdata/fake_tiiny.py --port 7791 --key k` is a stand-in device; point the studio at
   `http://127.0.0.1:7791` with the key `k`.
 - What CI runs on every pull request that touches code (worth running before you push):
   - `cd rust && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-  - `ruff check --select F,B server.py media.py chat.py extract.py safety.py tools testdata`
+  - `ruff check --select F,B tools testdata`
   - `python -m unittest discover testdata/contract` (contract tests against the fake Tiiny)
   - `python testdata/a11y_check.py` (accessibility, WCAG 2.2 AA; needs Playwright)
 - On a real Tiiny: name anything a test creates with `TEST` and delete it afterwards, and unload any model the test

@@ -36,7 +36,7 @@ PROBES = [
 
 
 def app_config():
-    """The desktop app's settings: the per-user folder server.py's user_data_dir() names."""
+    """The desktop app's settings: the per-user folder the studio keeps its data in."""
     if sys.platform == "win32":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "Tiiny Studio" / "config.json"
     if sys.platform == "darwin":

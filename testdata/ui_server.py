@@ -1,7 +1,7 @@
 """Shared by the browser checks (a11y_check.py, layout_check.py, model_store_ui_check.py): starts the studio server they
 drive and collects the page's JavaScript errors.
-  --server rust    (default) the Rust server that ships in the installers and the Docker image (built with cargo if needed)
-  --server python  the Python reference server (server.py)
+  --server rust    (default, and the only one since the Python server was removed) the Rust server that ships in the
+                   installers and the Docker image (built with cargo if needed)
 The server's output goes to a temp file whose tail is printed when the server doesn't start."""
 import json
 import os
@@ -30,8 +30,8 @@ def server_kind(argv=None):
             kind = a.split("=", 1)[1]
             del argv[i]
             break
-    if kind not in ("rust", "python"):
-        sys.exit(f"--server must be rust or python, not {kind!r}")
+    if kind != "rust":
+        sys.exit(f"--server must be rust (the Python server was removed), not {kind!r}")
     return kind
 
 
@@ -45,7 +45,7 @@ class Server:
             env["STUDIO_UPDATE_URL"] = update_url
         for k in ("STUDIO_DOCKER", "STUDIO_PASSWORD", "STUDIO_BIND", "HOST"):  # the update check is on by default outside Docker
             env.pop(k, None)
-        cmd = [sys.executable, str(ROOT / "server.py")] if kind == "python" else [str(harness.rust_binary())]
+        cmd = [str(harness.rust_binary())]
         self.log = tempfile.NamedTemporaryFile(prefix="uicheck-server-", suffix=".log", delete=False)
         self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(150):

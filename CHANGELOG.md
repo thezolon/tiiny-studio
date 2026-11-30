@@ -14,6 +14,12 @@
   gateway again, and the USB warning for MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and
   VibeVoice-Realtime is gone. On 0.1.39 nothing changes: it still uses the voice model's own port and warns over USB.
 
+**Removed**
+- **The original Python server** (`server.py`, `media.py`, `chat.py`, `safety.py`, `Dockerfile.python`). The Rust
+  server has shipped in its place since 0.2.0, and the Python one was no longer tested; it also lacked the Rust server's network protections and
+  the TiinyOS 0.1.60 fixes. The desktop app and the Docker image are unchanged. `extract.py` moves to `testdata/`, where
+  it stays the reference the document readers are checked against.
+
 ## 0.7.2 (2026-11-22)
 
 A quick fix for a crash on Linux while a video renders, plus complete sentences in Speak over Wi-Fi and a better

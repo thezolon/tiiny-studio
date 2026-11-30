@@ -1,5 +1,5 @@
 //! The model store: browse it, download a model (one at a time), pause, cancel, update (delete + download), delete.
-//! Same contract as server.py's model_store()/downloads()/model_change(); the contract tests compare the two.
+//! Same contract as server.py's model_store()/downloads()/model_change(); the contract tests check it.
 //!
 //! What the device gives (tested on TiinyOS 0.1.39): the store at /api/v1/models/online_models, live download state
 //! in /api/v1/models/?including_downloading=true, POST …/{id}/download and DELETE …/{id} (the id keeps its "/").

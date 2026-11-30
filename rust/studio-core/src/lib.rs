@@ -1,5 +1,6 @@
-//! Tiiny Studio backend. Port of the Python server (server.py, media.py, chat.py, extract.py), which stays
-//! the behaviour reference until the Rust version replaces it: same routes, same JSON, same data folder.
+//! Tiiny Studio backend. Port of the Python server (server.py, media.py, chat.py, extract.py), the behaviour reference
+//! until it was removed after 0.7.2: same routes, same JSON, same data folder. testdata/extract.py stays as the document
+//! readers' reference (testdata/extract_parity.py).
 
 pub mod chat;
 pub mod config;
