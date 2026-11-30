@@ -2,10 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Merged into the macOS app's Info.plist by the Tauri bundler. macOS asks before an app talks to devices on the local
      network, and without this text (and a signature, see tauri.conf.json) the permission never sticks: the studio
-     can't reach the Tiiny (#113). -->
+     can't reach the Tiiny (#113). WKWebView likewise hides navigator.mediaDevices from the page unless the app says why it
+     wants the microphone, so Record in Audio and Chat needs NSMicrophoneUsageDescription. -->
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Tiiny Studio talks to your Tiiny Pocket on your local network.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Tiiny Studio records your voice to clone it, to transcribe it and to talk in Chat.</string>
 </dict>
 </plist>

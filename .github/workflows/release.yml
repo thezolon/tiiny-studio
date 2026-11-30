@@ -166,7 +166,7 @@ jobs:
             bin=$(rpm -qlp /pkg/*.rpm | grep "^/usr/bin/" | head -1); echo "$bin"
             if ldd "$bin" | grep "not found"; then exit 1; fi
             for p in gstreamer1-plugins-good webkit2gtk4.1 libayatana-appindicator-gtk3; do rpm -q $p; done'
-      - name: The macOS app asks for local network access and is signed (or it can't reach the Tiiny, #113)
+      - name: The macOS app asks for local network and microphone access and is signed (or it can't reach the Tiiny, #113, or record)
         if: runner.os == 'macOS'
         shell: bash
         working-directory: rust/target/release/bundle/dmg
@@ -176,6 +176,9 @@ jobs:
           trap 'hdiutil detach "$mnt" >/dev/null' EXIT
           app=$(ls -d "$mnt"/*.app | head -1)
           /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$app/Contents/Info.plist"
+          ents=$(codesign -d --entitlements - "$app" 2>&1); echo "$ents"
+          grep -q "com.apple.security.device.audio-input" <<<"$ents"
           codesign --verify --deep --strict "$app"
           sig=$(codesign -dv "$app" 2>&1); echo "$sig"   # captured first: grep -q stopping early broke a pipe
           grep -q "Signature=adhoc" <<<"$sig"
