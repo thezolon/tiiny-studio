@@ -101,7 +101,12 @@ class Device(ContractCase):
                                 "size": 1073741824, "version": 1, "thinking": THINKING, "reasoning_levels": [], "capabilities": ["main"],
                                 "status": "running", "busy": False, "workspace": "text"})
         self.assertEqual((chat["thinking"]["toggleable"], chat["capabilities"]), (True, ["main"]))
-        self.assertEqual(calls, [("GET", "/api/v1/models/", None), ("GET", "/api/v1/models/running", None), ("GET", "/api/v1/models/running", None)])
+        # the last call asks which TiinyOS (0.1.60 added the route; older ones answer 404 and read as null)
+        self.assertEqual(calls, [("GET", "/api/v1/models/", None), ("GET", "/api/v1/models/running", None), ("GET", "/api/v1/models/running", None),
+                                 ("GET", "/upgrade/api/v2/device", None)])
+        self.assertEqual(r.json["tiinyos"], "0.1.60")
+        r, _ = self.device_calls("GET", "/api/catalog", flags={"old_os": True})
+        self.assertIsNone(r.json["tiinyos"])
         q = fake_tiiny.CHAT_MODEL.replace("/", "%2F")
         r, calls = self.device_calls("GET", f"/api/model/info?id={q}")  # loaded: the model's own answer
         self.expect(r, 200, {"id": fake_tiiny.CHAT_MODEL, "type": "Text Generation", "info": {

@@ -259,10 +259,44 @@ pub async fn catalog(state: &AppState) -> (u16, Value) {
         200,
         json!({
             "models": models, "npu": {"used": used, "total": 100}, "direct_access": direct_access(state).await,
+            "tiinyos": tiinyos(state).await,
             "device": {"id": state.settings.active(), "name": cur.id.as_ref().map(|_| cur.name.clone()), "host": cur.host()},
             "last_switch": state.settings.last_switch(),
         }),
     )
+}
+
+/// The TiinyOS version from GET /upgrade/api/v2/device (`data.versions.current`), a route TiinyOS 0.1.60 added: None on
+/// older TiinyOS (404 there), so Some means 0.1.60 or newer. A device that doesn't answer isn't cached. Cached per
+/// device address for STUDIO_OS_TTL seconds (300; the contract tests set 0).
+pub async fn tiinyos(state: &AppState) -> Option<String> {
+    let ttl = std::env::var("STUDIO_OS_TTL")
+        .ok()
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(300.0);
+    let url = state.settings.current().url;
+    {
+        let c = state.os_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((t, u, v)) = &*c {
+            if *u == url && t.elapsed().as_secs_f64() < ttl {
+                return v.clone();
+            }
+        }
+    }
+    let (code, v) = call(state, "GET", "/upgrade/api/v2/device", None, 10, None).await;
+    let val = match code {
+        200 => Some(
+            v.pointer("/data/versions/current")
+                .and_then(Value::as_str)
+                .unwrap_or("0.1.60")
+                .to_string(),
+        ),
+        404 => None,
+        _ => return None,
+    };
+    *state.os_cache.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((Instant::now(), url, val.clone()));
+    val
 }
 
 /// Can this connection reach model containers directly? None when nothing is loaded. Cached 30 s.

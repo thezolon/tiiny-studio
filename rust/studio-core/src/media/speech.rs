@@ -74,11 +74,17 @@ pub async fn run(ctx: Ctx) -> JobResult {
     let chunks = split_for_speech(&said, 320);
     let url = format!("{}/v1/audio/speech", ctx.target.url);
     let mut parts: Vec<Vec<u8>> = vec![];
-    // The model's own port first, where the link reaches it (Wi-Fi/LAN, not USB): through the gateway, MOSS-TTS-Nano,
-    // OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime answer 500 for many texts, and for others a
-    // WAV that lacks its last sentence or has it at the front (TiinyOS 0.1.39, docs/DEVICE-API.md). The own port says
-    // all of it, in order. The gateway is the fallback: for the rest of the job once the own port fails.
-    let mut direct = speech_direct(&ctx, &model).await;
+    // Up to TiinyOS 0.1.39 the model's own port first, where the link reaches it (Wi-Fi/LAN, not USB): through the
+    // gateway, MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime answer 500 for many
+    // texts, and for others a WAV that lacks its last sentence or has it at the front (docs/DEVICE-API.md). The own
+    // port says all of it, in order; the gateway is the fallback for the rest of the job once it fails. TiinyOS 0.1.60
+    // fixed the gateway: it is the only route there (every link, the device's own queue).
+    let fixed_gateway = crate::device::tiinyos(&ctx.state).await.is_some();
+    let mut direct = if fixed_gateway {
+        None
+    } else {
+        speech_direct(&ctx, &model).await
+    };
     for (i, chunk) in chunks.iter().enumerate() {
         if ctx.cancelled() {
             return Err(JobError("Cancelled".into()));
@@ -130,13 +136,20 @@ pub async fn run(ctx: Ctx) -> JobResult {
             Ok(other) => err(&json!(String::from_utf8_lossy(&other))),
             Err(v) => err(&v),
         };
-        return Err(JobError(if why.contains("upstream TTS model failed") {
-            upstream_failed(&model)
-        } else if no_voice {
-            format!("{why} (No voice was chosen. If this model has no default voice, give it a speaker, a voice description or a reference clip.)")
-        } else {
-            why
-        }));
+        return Err(JobError(
+            if why.contains("upstream TTS model failed") && fixed_gateway {
+                format!(
+                "{} failed on the device (\"The upstream TTS model failed\"). Try again, or try another voice model.",
+                model.rsplit('/').next().unwrap_or(&model)
+            )
+            } else if why.contains("upstream TTS model failed") {
+                upstream_failed(&model)
+            } else if no_voice {
+                format!("{why} (No voice was chosen. If this model has no default voice, give it a speaker, a voice description or a reference clip.)")
+            } else {
+                why
+            },
+        ));
     }
     let joined = join_wavs(&parts).map_err(|e| JobError(e.to_string()))?;
     let out = save(&ctx, &format!("{}-speech.wav", ctx.id), &joined)?;

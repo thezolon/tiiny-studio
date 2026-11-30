@@ -346,9 +346,10 @@ From Tiiny's docs (**docs**), not tested here.
   also gives 500 for any `voice`, for `instruct` and for `response_format` mp3; mp3 works on its own port. The gateway
   takes only `wav`, `pcm` and `mp3` (400 for opus or flac). `tiiny run tts -o x.mp3` writes WAV audio.
 
-  **The studio's speech job** (`run_speech` / `speech.rs`) uses the model's own port first wherever the link reaches it,
-  and the gateway only when it can't (USB) or the own port fails. Over USB the Speak panel warns when one of these five
-  is picked and suggests Kokoro-82M or Supertonic-3. On 0.1.60 neither is needed any more (whether to keep them is open).
+  **The studio's speech job** (`speech.rs`) asks `GET /upgrade/api/v2/device` first (it answers from 0.1.60 on). On
+  0.1.60 it speaks through the gateway only. Up to 0.1.39 (404 there) it uses the model's own port first wherever the
+  link reaches it, and the gateway when it can't (USB) or the own port fails; over USB the Speak panel then warns when
+  one of these five is picked and suggests Kokoro-82M or Supertonic-3.
 - **Thinking** (tested 2026-10-30, 0.1.38): follow the model's `thinking` object, not its name. `toggleable` models
   (Qwen3.5/3.6) switch with `chat_template_kwargs.enable_thinking` (off: no reasoning, ~10x faster); `reasoning_effort`
   changes nothing for them. gpt-oss (`toggleable: false`, levels low/medium/high) reasons whatever it's sent and no longer

@@ -10,6 +10,9 @@
   update). Older TiinyOS keeps working the old way.
 - **Transcribe with Parakeet:** choosing a language made the transcription fail on TiinyOS 0.1.60 ("Language hints
   are not supported…"). The studio now asks again with automatic language detection, which Parakeet handles itself.
+- **Speak:** on TiinyOS 0.1.60, which fixed the voice models' missing sentences, the studio speaks through the Tiiny's
+  gateway again, and the USB warning for MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and
+  VibeVoice-Realtime is gone. On 0.1.39 nothing changes: it still uses the voice model's own port and warns over USB.
 
 ## 0.7.2 (2026-11-22)
 

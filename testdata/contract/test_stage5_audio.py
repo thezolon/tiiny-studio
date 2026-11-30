@@ -30,6 +30,8 @@ SYS, RUN = ("GET", "/api/v1/sys/storage"), ("GET", "/api/v1/models/running")
 SPEECH, TRANSCRIBE = ("POST", "/v1/audio/speech"), ("POST", "/v1/audio/transcriptions")
 # a speech job asks for the voice model's own port first (where the link reaches it), then speaks there
 OWN = [RUN, ("GET", "/v1/models")]
+# which TiinyOS: /upgrade/api/v2/device answers from 0.1.60 on (the fake's default); "old_os" makes it 404 (0.1.39)
+OS = ("GET", "/upgrade/api/v2/device")
 CAPS, TASKS = ("GET", "/v1/3d/capabilities"), ("POST", "/v1/3d/tasks")
 VIDEO_ID = "/v1/videos/video_00000000000000000000000000000001"
 VIDEO_CALLS = [SYS, RUN, ("POST", "/v1/videos"), ("GET", VIDEO_ID), ("GET", VIDEO_ID), ("GET", VIDEO_ID + "/content"), ("DELETE", VIDEO_ID)]
@@ -117,14 +119,14 @@ class Audio(Jobs):
     def test_speech_without_a_voice_uses_the_models_default(self):
         # a model with its own default voice (Qwen3-TTS-Base clones, so it needs a reference, as on the device)
         self.check_job(self.speech(model="Fake/CustomVoice", load="Fake/CustomVoice", ref_audio=None, ref_text=None),
-                       entry=speech_entry(model="Fake/CustomVoice", ref_text=None), calls=[SYS, RUN, *OWN, SPEECH])
+                       entry=speech_entry(model="Fake/CustomVoice", ref_text=None), calls=[SYS, RUN, OS, SPEECH])
         body = next(c[3] for c in self.calls() if c[1] == "/v1/audio/speech")
         for k in ("voice", "ref_audio", "instruct"):
             self.assertNotIn(k, body)
 
     def test_speech_short(self):
         job, _ = self.check_job(self.speech(language="en", instruct=" calm ", voice_name="RUST TEST voice"),
-                                entry=speech_entry(language="en", instruct="calm", voice="RUST TEST voice"), calls=[SYS, RUN, *OWN, SPEECH])
+                                entry=speech_entry(language="en", instruct="calm", voice="RUST TEST voice"), calls=[SYS, RUN, OS, SPEECH])
         self.assertEqual(job["entry"]["params"]["parts"], 1)
         self.assertEqual(self.file_media(job), [("speech.wav", WAV_FILE)])
         self.assertEqual(self.file_media(job, "sources"), [("ref.wav", WAV_FILE)])
@@ -132,16 +134,23 @@ class Audio(Jobs):
     def test_speech_uses_the_own_port_where_the_gateway_drops_sentences(self):
         # TiinyOS 0.1.39: through the gateway five voice models give a WAV without its last sentence (or with it moved),
         # which looks like any good answer; their own port is whole. Over Wi-Fi every part goes to the own port.
-        job, _ = self.check_job(self.speech(text=LONG_TEXT, flags={"gateway_garbles": True}),
-                                entry=speech_entry(text=LONG_TEXT, parts=3, duration=1.25), calls=[SYS, RUN, *OWN, SPEECH, SPEECH, SPEECH])
+        old = {"gateway_garbles": True, "old_os": True}
+        job, _ = self.check_job(self.speech(text=LONG_TEXT, flags=old),
+                                entry=speech_entry(text=LONG_TEXT, parts=3, duration=1.25), calls=[SYS, RUN, OS, *OWN, SPEECH, SPEECH, SPEECH])
         self.assertEqual({c[3]["model"] for c in self.calls() if c[:2] == SPEECH}, {TTS.split("/")[-1]})
         # over USB only the gateway answers: the studio can't tell its short WAV from a whole one (the Speak panel warns)
-        job, _ = self.check_job(self.speech(flags={"gateway_garbles": True, "closed_port": True}),
-                                entry=speech_entry(duration=0.12), calls=[SYS, RUN, RUN, SPEECH])
+        job, _ = self.check_job(self.speech(flags={**old, "closed_port": True}),
+                                entry=speech_entry(duration=0.12), calls=[SYS, RUN, OS, RUN, SPEECH])
         self.assertEqual([c[3]["model"] for c in self.calls() if c[:2] == SPEECH], [TTS])
 
+    def test_speech_uses_the_gateway_from_tiinyos_0_1_60(self):
+        # 0.1.60 fixed the gateway: every part goes there, on every link, and the own port isn't looked up
+        job, _ = self.check_job(self.speech(text=LONG_TEXT), entry=speech_entry(text=LONG_TEXT, parts=3, duration=1.25),
+                                calls=[SYS, RUN, OS, SPEECH, SPEECH, SPEECH])
+        self.assertEqual({c[3]["model"] for c in self.calls() if c[:2] == SPEECH}, {TTS})
+
     def test_speech_long_text_is_split_and_joined(self):
-        job, _ = self.check_job(self.speech(text=LONG_TEXT), entry=speech_entry(text=LONG_TEXT, parts=3, duration=1.25), calls=[SYS, RUN, *OWN, SPEECH, SPEECH, SPEECH])
+        job, _ = self.check_job(self.speech(text=LONG_TEXT), entry=speech_entry(text=LONG_TEXT, parts=3, duration=1.25), calls=[SYS, RUN, OS, SPEECH, SPEECH, SPEECH])
         self.assertGreater(job["entry"]["params"]["parts"], 1)
         (name, wav), = self.file_media(job)  # the three parts, joined into one WAV
         self.assertEqual((name, len(wav), wav[:4]), ("speech.wav", 60044, b"RIFF"))
@@ -356,7 +365,7 @@ class Audio(Jobs):
                  speech_entry(model="Fake/CustomVoice", language="en", voice="ryan", ref_text=None, speaker="ryan")),
                 ("Fake/VoiceDesign", {"design": "A deep, slow voice."}, {"instruct": "A deep, slow voice."}, ("ref_audio", "voice"),
                  speech_entry(model="Fake/VoiceDesign", language="en", ref_text=None, design="A deep, slow voice."))]:
-            job, _ = self.check_job({**base, "model": mid, "load": mid, **extra}, entry=entry, calls=[SYS, RUN, *OWN, SPEECH])
+            job, _ = self.check_job({**base, "model": mid, "load": mid, **extra}, entry=entry, calls=[SYS, RUN, OS, SPEECH])
             self.assertEqual(job["status"], "done", (mid, job.get("error")))
             self.assertEqual(job["entry"]["sources"], [])  # no reference clip to keep
             body = next(c[3] for c in self.calls() if c[1] == "/v1/audio/speech")
@@ -364,14 +373,20 @@ class Audio(Jobs):
                 self.assertEqual(body[k], v)
             for k in not_sent:
                 self.assertNotIn(k, body)
-        # the own port refuses it too, then the gateway: its error is the one shown
-        self.failed({**base, "model": "Fake/CustomVoice", "load": "Fake/CustomVoice", "speaker": "nobody"}, "Unsupported speaker")
+        nobody = {**base, "model": "Fake/CustomVoice", "load": "Fake/CustomVoice", "speaker": "nobody"}
+        self.failed(nobody, "Unsupported speaker")  # 0.1.60: the gateway's own answer
+        self.assertEqual([c[3]["model"] for c in self.calls() if c[:2] == SPEECH], ["Fake/CustomVoice"])
+        # 0.1.39: the own port refuses it too, then the gateway: its error is the one shown
+        self.failed({**nobody, "flags": {"old_os": True}}, "Unsupported speaker")
         self.assertEqual([c[3]["model"] for c in self.calls() if c[:2] == SPEECH], ["CustomVoice", "Fake/CustomVoice"])
-        # the gateway fails it (Supertonic-3 on 0.1.38): over USB that's the end, over Wi-Fi its own port answers first
+        # the gateway fails it: on 0.1.60 that's the answer; on 0.1.39 (Supertonic-3 on 0.1.38) over USB too, while
+        # over Wi-Fi its own port answers first
         broken = {**base, "model": "Fake/Broken-TTS", "load": "Fake/Broken-TTS", "speaker": "F1"}
-        self.failed({**broken, "flags": {"closed_port": True}}, "Over USB only the gateway is reachable")
-        self.check_job(broken, entry=speech_entry(model="Fake/Broken-TTS", language="en", voice="F1", ref_text=None, speaker="F1"),
-                       calls=[SYS, RUN, *OWN, SPEECH])
+        self.failed(broken, "Try again, or try another voice model")
+        self.failed({**broken, "flags": {"old_os": True, "closed_port": True}}, "Over USB only the gateway is reachable")
+        self.check_job({**broken, "flags": {"old_os": True}},
+                       entry=speech_entry(model="Fake/Broken-TTS", language="en", voice="F1", ref_text=None, speaker="F1"),
+                       calls=[SYS, RUN, OS, *OWN, SPEECH])
         self.assertEqual([c[3]["model"] for c in self.calls() if c[:2] == SPEECH], ["Broken-TTS"])
         self.load_on_fake("Fake/CustomVoice", "Qwen/Qwen3-TTS-Base")  # what the panel reads
         info = request(self.h.rs_url, "GET", "/api/model/info?id=Fake%2FCustomVoice").json
