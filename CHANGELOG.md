@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.3 (2026-11-30)
+
+Fixes for TiinyOS 0.1.60, which broke Power off, the free-space figure and Parakeet transcription, plus the microphone
+in the macOS app. Recommended for everyone whose Tiiny has updated to 0.1.60, and for macOS users who record.
+
+**Fixed**
+- **Microphone (macOS):** Record in Audio (Voice, Transcribe) and in Chat failed in the macOS app, which never asked for
+  microphone access. The app now says why it wants the microphone and has the entitlement macOS requires, so it asks
+  the first time; if access is denied, the message says so (contributed on GitHub, #163, fixes #162).
 
 **Fixed (TiinyOS 0.1.60)**
 - **Storage:** the Tiiny's free space showed nothing and the low-space guard before a job was off, because TiinyOS 0.1.60
