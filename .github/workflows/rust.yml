@@ -9,9 +9,9 @@ name: Rust
 on:
   push:
     branches: [main]
-    paths: ["rust/**", "static/**", "docs/**", "testdata/**", "tools/**", "*.py", "VERSION", "Dockerfile", "compose.yaml", ".github/workflows/**"]
+    paths: ["rust/**", "static/**", "docs/**", "testdata/**", "tools/**", "VERSION", "Dockerfile", "compose.yaml", ".github/workflows/**"]
   pull_request:
-    paths: ["rust/**", "static/**", "docs/**", "testdata/**", "tools/**", "*.py", "VERSION", "Dockerfile", "compose.yaml", ".github/workflows/**"]
+    paths: ["rust/**", "static/**", "docs/**", "testdata/**", "tools/**", "VERSION", "Dockerfile", "compose.yaml", ".github/workflows/**"]
   workflow_dispatch:
 
 permissions:
@@ -92,7 +92,7 @@ jobs:
       - name: Build the Rust server (the one the installers and the Docker image contain)
         working-directory: rust
         run: cargo build -p studio-server --locked
-      # The three checks start the Rust server by default (--server python runs the reference) and fail on JavaScript errors too.
+      # The three checks start the Rust server by default and fail on JavaScript errors too.
       - name: Check every workspace, the drawer and the dialogs (fake Tiiny)
         run: python testdata/a11y_check.py
       - name: Check layout at small and odd window sizes (every control reachable; fixed size bugs stay fixed)
@@ -134,6 +134,6 @@ jobs:
       - name: ruff (pyflakes + bugbear)
         run: |
           pip install ruff==0.17.3
-          ruff check --select F,B server.py media.py chat.py extract.py safety.py tools testdata
+          ruff check --select F,B tools testdata
       - name: JavaScript syntax (every script of the web UI; the vendored libraries are in static/vendor and left out)
         run: for f in static/*.js; do echo "$f"; node --check "$f"; done

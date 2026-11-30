@@ -52,7 +52,7 @@ Where Tiiny Studio stands, what's next, and what doesn't work yet. Version **0.7
   unless you turn it on (with an optional password). The only outside request is one anonymous version check a day,
   which Settings can turn off (off by default in Docker).
 
-Tested: unit tests and contract tests (the Rust server against the original Python one, both talking to a fake
+Tested: unit tests and contract tests (the Rust server against a fake
 Tiiny) on Windows (x64 and ARM), macOS and Linux, an accessibility check of the web UI, plus live runs on a real Tiiny. **Hands-on, only the Windows x64
 app and the Docker image (amd64) have been tested**; everything else is built and smoke-tested by CI only (see
 Known limits).

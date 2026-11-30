@@ -7,7 +7,7 @@ window, a wide and short one), in every workspace, Audio tool, the Models drawer
 Guards the size bugs fixed before: #124 (Settings' OK off-screen at 200%), #125 (picture drifting right with a long strip),
 and a tall picture's toolbar in a short window (the shape from #92; the queued card itself isn't covered).
 Needs: pip install playwright==1.64.1 && python -m playwright install chromium. Never contacts a real device.
-Usage: python testdata/layout_check.py [--server rust|python]   (default: the Rust server that ships, see ui_server.py).
+Usage: python testdata/layout_check.py [--server rust]   (default: the Rust server that ships, see ui_server.py).
 Also fails on JavaScript errors in the page."""
 import os
 import subprocess

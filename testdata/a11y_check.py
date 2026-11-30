@@ -1,7 +1,7 @@
 """Accessibility check (WCAG 2.2 AA rules of axe-core) of the studio's web UI, driven by the fake Tiiny: every workspace,
 the Models drawer and the dialogs, with an image in the gallery, in the dark and the light theme. Fails on serious or critical issues.
 Needs: pip install playwright==1.64.1 && python -m playwright install chromium. Never contacts a real device.
-Usage: python testdata/a11y_check.py [--all] [--server rust|python]   (--all also fails on moderate and minor issues; the
+Usage: python testdata/a11y_check.py [--all] [--server rust]   (--all also fails on moderate and minor issues; the
 server defaults to the Rust one that ships, see ui_server.py). Also fails on JavaScript errors in the page."""
 import base64
 import hashlib

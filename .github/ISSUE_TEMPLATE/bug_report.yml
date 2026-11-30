@@ -31,7 +31,7 @@ body:
         - Desktop app on Linux (.rpm)
         - Desktop app on Linux (AppImage)
         - Docker
-        - From source (Rust or Python server)
+        - From source
     validations:
       required: true
   - type: input

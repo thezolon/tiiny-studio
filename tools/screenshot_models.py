@@ -2,7 +2,7 @@
 
     TIINY_URL=http://192.168.1.50 TIINY_KEY=... python tools/screenshot_models.py [--out docs/screenshots/models.webp]
 
-Starts a scratch studio (Python server, empty temporary data folder, so no gallery, chats or voices can show) against
+Starts a scratch studio (the Rust server, built with cargo if needed; empty temporary data folder, so no gallery, chats or voices can show) against
 the Tiiny, names the device "Wi-Fi" so no address appears in the picture, opens the drawer on the Model Store ("Hide
 installed" ticked unless --all; with --details, the first model's details open), and saves a 1670x993 WebP in the dark theme. Read-only on the Tiiny: nothing is
 downloaded, loaded or deleted. The scratch studio and its folder are removed afterwards. Look at the picture before
@@ -20,6 +20,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "testdata" / "contract"))
+import harness  # noqa: E402  (rust_binary: builds the studio server if needed)
 
 
 def main():
@@ -38,7 +40,7 @@ def main():
     env = {**os.environ, "DATA_DIR": data, "TIINY_URL": url, "TIINY_KEY": key, "PORT": str(a.port), "TIINY_NO_BROWSER": "1",
            "STUDIO_UPDATE_URL": "http://127.0.0.1:9/none"}  # no version check from a scratch studio
     env.pop("STUDIO_DOCKER", None)
-    server = subprocess.Popen([sys.executable, str(ROOT / "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    server = subprocess.Popen([str(harness.rust_binary())], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{a.port}"
     try:
         for _ in range(50):

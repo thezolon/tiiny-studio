@@ -62,10 +62,10 @@ WATCH = [
      "The studio offers a start frame only and lengths up to 7 s (LENGTHS in static/video.js; the fake refuses >7 s)."),
     ("manual", "3D tasks can't be listed",
      "Load a 3D model; GET /v1/3d/tasks. Still missing if it answers 405.",
-     "A 3D build cut short can't be recovered (media/recover.rs, media.py recover)."),
+     "A 3D build cut short can't be recovered (media/recover.rs)."),
     ("manual", "API answers 502 after a restart until TiinyOS unlocks it",
      "Power-cycle the Tiiny; call /v1/models before opening the TiinyOS app or running `tiiny login`. Still there if 502.",
-     "The studio says it's locked (LOCKED in server.py and rust/studio-core/src/device.rs, UNLOCK_HOW in static/studio.js)."),
+     "The studio says it's locked (LOCKED in rust/studio-core/src/device.rs, UNLOCK_HOW in static/studio.js)."),
 ]
 
 

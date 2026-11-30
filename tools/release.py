@@ -32,7 +32,7 @@ with zipfile.ZipFile(out) as z:
     if bad:
         out.unlink()
         sys.exit(f"Refusing: the package would contain {bad[:5]}")
-    for need in ("Dockerfile", "compose.yaml", "server.py", "LICENSE", "NOTICE", "README.md", "VERSION", ".env.example"):
+    for need in ("Dockerfile", "compose.yaml", "rust/Cargo.toml", "LICENSE", "NOTICE", "README.md", "VERSION", ".env.example"):
         if f"{name}/{need}" not in names:
             out.unlink()
             sys.exit(f"Refusing: {need} is missing from the package")
