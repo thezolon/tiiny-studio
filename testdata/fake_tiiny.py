@@ -626,7 +626,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = {**d, "remaining_bytes": d["total_bytes"] - d["used_bytes"], "details": []}
             self.send_json(200, {"status": "success", "data": d, "warns": []})  # the totals under data (0.1.60)
         elif method == "GET" and p == "/api/v1/sys/device_info":
-            self.send_json(200, {"device_name": "Fake Tiiny"})
+            self.send_json(200, {"device_model_name": "Tiiny Pocket"})  # 0.1.60: device_name and version are gone
         elif method == "GET" and p == "/api/v1/sys/ac_power/":
             self.send_json(200, {"status": "ok", "ac_power": False})
         elif method == "GET" and p == "/api/v1/npu/status":
