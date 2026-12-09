@@ -111,6 +111,7 @@ def render(name, spec):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # the box spec's title is Chinese; Windows pipes default to cp1252
     check = "--check" in sys.argv
     base, key = device()
     print(f"device: {base}")
