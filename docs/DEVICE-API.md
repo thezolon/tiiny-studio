@@ -37,7 +37,7 @@ the device stopped serving that spec in 0.1.60.
 | 39218 | discovery metadata `GET /device.json` | Wi-Fi/LAN | no auth; names, addresses, USB link details |
 | 39217/udp | discovery broadcast (`GADGET_DISCOVER_V1`) | LAN | `_gadget._tcp` mDNS/DNS-SD too |
 | 9109 | community NPU dashboard + `/metrics` (optional, not part of TiinyOS) | Wi-Fi/LAN | only if installed on the device |
-| 3588 | open on the USB link only | USB | purpose unknown; not listed in device.json |
+| 3588 | **SSH** (official since 2026-12; see [SSH](#ssh-on-device-and-root-access) below) | USB; the docs say the local network | user `tiiny`, key login after `tiiny ssh enable`. **Tested** 2026-12-10: OpenSSH 9.2 answers over USB; over Wi-Fi it timed out on one device whose SSH predates `tiiny ssh enable` (not checked whether that command opens it on the LAN) |
 
 **Interactive docs (0.1.60):** the device's own `/docs`, `/redoc` and `/openapi.json` answer 404; `/kb/docs` and
 `/kb/openapi.json` still work. The full route lists now come from the PC Service: `/docs/openapi` and
@@ -267,6 +267,25 @@ From Tiiny's docs (**docs**), not tested here.
 `/api/services`, `/api/services/{id}`, `/download/{id}/status`, `/updates/check`, `/resource-usage/ws`
 (**docs**/**app**): the app farm.
 
+## SSH: on-device and root access
+
+Since 2026-12 SSH is an official, documented feature: [dev.tiiny.ai SSH reference](https://dev.tiiny.ai/#/api-reference-ssh)
+(**docs**). The device-management API above is the supported remote surface; SSH is the supported surface for running
+things on the device (e.g. your own Docker containers) and for root.
+
+- **Enable:** with the latest Tiiny CLI, `tiiny scan`, `tiiny connect <device-ip>`, `tiiny login`, then
+  `tiiny ssh enable` (accept the agreement, enter the device password, give your Ed25519 public key; it is added to
+  `~/.ssh/authorized_keys`, alongside any existing keys). `tiiny ssh status` shows whether it's on and the login command.
+- **Log in:** `ssh -p 3588 -i ~/.ssh/id_ed25519 tiiny@192.168.1.50` (your device's address). Root: `sudo -i`.
+- **Updates:** SSH stays enabled across TiinyOS updates as long as `/etc/ssh/sshd_config` and `~/.ssh/authorized_keys`
+  stay intact.
+- **Leave Tiiny's own parts alone** (per the docs): Tiiny's containers (no `docker system prune` / `image prune -a` /
+  `volume prune`), systemd units you didn't create, Tiiny's local packages (`apt list --installed | grep ',local\]'`;
+  no `apt upgrade` / `autoremove`), the disk's partitions and `/etc/fstab`. Check free ports (`sudo ss -tulnp`) before
+  deploying a service: Tiiny services claim ports at runtime.
+- **If the Tiiny becomes unstable:** stop and disable your own containers and services, then `sudo reboot`; if it
+  persists, contact Tiiny support with the output of `tiiny ssh status`.
+
 ## Known quirks (TiinyOS 0.1.35 to 0.1.38)
 
 - **TiinyOS 0.1.60** (desktop app 1.1.0, device update of 2026-11-29; checked 2026-11-29 with GET probes of every
@@ -294,7 +313,7 @@ From Tiiny's docs (**docs**), not tested here.
 
 - One request at a time; images are one per request (`n` > 1 fails).
 - Port 80 returns 502 until the TiinyOS app has connected since boot (or `tiiny login` from the Tiiny CLI has run).
-- Over USB only port 80 (and 3588) is open: no model ports, so no GLM-OCR and no SongGeneration direct
+- Over USB only port 80 (and 3588, SSH) is open: no model ports, so no GLM-OCR and no SongGeneration direct
   route (separate tracks, exact-length songs). The USB /30 is derived from the serial and can land in
   Docker's `172.17.x.x`.
 - Hunyuan3D `background` stage fails (BriefNet missing; still on 0.1.37); SongGeneration style reference fails
