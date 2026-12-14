@@ -1,0 +1,47 @@
+# cargo-deny: checked in CI on every pull request (rust.yml, Lint). Run locally with `cargo deny check` in rust/.
+# - advisories: known vulnerabilities (RustSec) in any crate in Cargo.lock fail the build
+# - licenses: only the licences below may appear in the dependency tree (the studio is Apache-2.0)
+# - sources: crates only from crates.io (no git dependencies, no other registries)
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# A known advisory may only be ignored here with a reason and an issue link.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unlicense",
+    "CC0-1.0",
+    "Unicode-3.0",
+    # webpki-roots (the Mozilla CA list as data)
+    "CDLA-Permissive-2.0",
+    # cssparser, cssparser-macros, dtoa-short, selectors, option-ext (via Tauri), used unmodified: file-level copyleft
+    "MPL-2.0",
+]
+
+[bans]
+# Duplicate versions are common in a Tauri tree; report them without failing.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
