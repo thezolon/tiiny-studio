@@ -105,7 +105,7 @@ jobs:
         with: { toolchain: "${{ env.RUST_VERSION }}" }   # the action is pinned by commit, so the toolchain can't come from the ref name
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with: { workspaces: rust }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: { node-version: "22" }
       - name: Build the app and its installers
         shell: bash
@@ -237,7 +237,7 @@ jobs:
           cache-from: type=gha,scope=docker
       - name: Start the image once (GET /, GET /api/settings with this version, stop)
         run: bash testdata/docker_smoke.sh tiiny-studio:smoke
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -301,7 +301,7 @@ jobs:
           fi
           printf '\n---\n\nShowcase and discussion: [Tiiny Studio on TiinyVerse](https://tiinyverse.com/posts/5abfe45c-3cf0-4f53-88ab-b397741702c3) · [Tiiny Discord](https://discord.com/invite/R5CHUuXy4A) (#project-showcase → Tiiny Studio)\n' >> notes.md
           printf '\nKnown Tiiny-side issues and how the studio works around them: [Known device issues](https://github.com/%s#known-device-issues)\n' "$GITHUB_REPOSITORY" >> notes.md
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
           name: Tiiny Studio ${{ github.ref_name }}
           body_path: notes.md
