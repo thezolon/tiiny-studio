@@ -323,7 +323,7 @@ async fn save_voice(State(state): State<AppState>, body: Bytes) -> Response {
     };
     let vid = uuid::Uuid::new_v4().simple().to_string()[..10].to_string();
     let file = format!("voice-{vid}.wav");
-    if let Err(e) = std::fs::write(state.store.images.join(&file), audio) {
+    if let Err(e) = tokio::fs::write(state.store.images.join(&file), audio).await {
         return save_failed(&crate::store::io_reason(&e));
     }
     let name = Some(str_of(&req, "name").trim())
@@ -383,7 +383,7 @@ async fn chat(State(state): State<AppState>, Path(id): Path<String>) -> Response
         return error(StatusCode::NOT_FOUND, "no such chat"); // before any file system access: the id is a URL segment
     }
     let path = state.store.chat_path(&id);
-    match std::fs::read(&path).ok() {
+    match tokio::fs::read(&path).await.ok() {
         Some(b) => (
             [
                 (header::CONTENT_TYPE, "application/json"),

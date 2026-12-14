@@ -148,7 +148,9 @@ pub async fn run(ctx: Ctx) -> JobResult {
                     return Err(JobError("That image isn't in the gallery".into()));
                 }
                 let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
-                let bytes = std::fs::read(&path).map_err(|e| JobError(e.to_string()))?;
+                let bytes = tokio::fs::read(&path)
+                    .await
+                    .map_err(|e| JobError(e.to_string()))?;
                 format!(
                     "data:image/{};base64,{}",
                     if ext == "jpg" { "jpeg" } else { &ext },

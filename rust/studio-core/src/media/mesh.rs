@@ -233,8 +233,11 @@ async fn cut_out(ctx: &Ctx) -> Result<(Vec<u8>, String), JobError> {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    let bytes = prep_for_3d(&std::fs::read(dir.join(&name)).map_err(|e| JobError(e.to_string()))?);
-    let _ = std::fs::write(dir.join(&name), &bytes); // the gallery shows the picture the model was built from
+    let raw = tokio::fs::read(dir.join(&name))
+        .await
+        .map_err(|e| JobError(e.to_string()))?;
+    let bytes = prep_for_3d(&raw);
+    let _ = tokio::fs::write(dir.join(&name), &bytes).await; // the gallery shows the picture the model was built from
     Ok((bytes, name))
 }
 
