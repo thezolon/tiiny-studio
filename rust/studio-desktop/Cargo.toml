@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+publish = false  # internal workspace crate (also lets cargo-deny accept its path dependencies)
 
 [[bin]]
 name = "tiiny-studio"

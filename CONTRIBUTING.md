@@ -39,6 +39,8 @@ folder, so they stay apart from the app.
   `http://127.0.0.1:7791` with the key `k`.
 - What CI runs on every pull request that touches code (worth running before you push):
   - `cd rust && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+  - `cd rust && cargo deny check` (known vulnerabilities in dependencies, allowed licences, crates.io only; rules in
+    `rust/deny.toml`; install with `cargo install cargo-deny`)
   - `ruff check --select F,B tools testdata`
   - `python -m unittest discover testdata/contract` (contract tests against the fake Tiiny)
   - `python testdata/a11y_check.py` (accessibility, WCAG 2.2 AA; needs Playwright)

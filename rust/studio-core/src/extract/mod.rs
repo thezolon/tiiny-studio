@@ -376,6 +376,7 @@ fn read_parts(name: &str, data: &[u8]) -> Result<Vec<Value>, ExtractError> {
                 .by_index_raw(i)
                 .map_err(|_| ExtractError("Couldn't read this file (BadZipFile).".into()))?
                 .name()
+                .map_err(|_| ExtractError("Couldn't read this file (BadZipFile).".into()))?
                 .to_string();
             index.insert(n.clone(), i); // a repeated name resolves to the last entry, as in Python
             names.push(n);

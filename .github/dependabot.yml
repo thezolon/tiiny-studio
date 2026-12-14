@@ -1,0 +1,27 @@
+# Dependency updates (pull requests, weekly, grouped so they don't flood the queue). Security updates are separate:
+# they come from the repository's Dependabot security updates setting, as soon as an advisory is published.
+version: 2
+updates:
+  # Rust crates for studio-core, studio-server and studio-desktop (one workspace, one Cargo.lock)
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      rust-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The Tauri CLI the release workflow builds with (rust/studio-desktop/package-lock.json)
+  - package-ecosystem: npm
+    directory: /rust/studio-desktop
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 2
+
+  # GitHub Actions, pinned by commit with the version in a comment; Dependabot updates both
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

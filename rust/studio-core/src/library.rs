@@ -485,11 +485,12 @@ async fn wipe(State(state): State<AppState>) -> Response {
 }
 
 fn local_stamp(epoch: i64) -> String {
-    use chrono::TimeZone;
-    chrono::Local
-        .timestamp_opt(epoch, 0)
-        .single()
-        .map(|t| t.format("%Y%m%d-%H%M%S").to_string())
+    jiff::Timestamp::from_second(epoch)
+        .map(|t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%Y%m%d-%H%M%S")
+                .to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -762,4 +763,35 @@ async fn search(State(state): State<AppState>, body: Bytes) -> Response {
         .map(|(s, i)| json!({"id": i, "score": (s * 10000.0).round() / 10000.0}))
         .collect();
     Json(json!({"results": results})).into_response()
+}
+
+#[cfg(test)]
+mod stamp_tests {
+    #[test]
+    fn local_stamp_is_date_dash_time() {
+        // YYYYMMDD-HHMMSS in local time (export file names)
+        let s = super::local_stamp(1_700_000_000);
+        assert_eq!(s.len(), 15, "{s}");
+        assert!(
+            s.chars()
+                .enumerate()
+                .all(|(i, c)| if i == 8 { c == '-' } else { c.is_ascii_digit() }),
+            "{s}"
+        );
+        assert!(s.starts_with("2023111"), "{s}"); // 2023-11-14 or -15 depending on the zone
+    }
+
+    #[test]
+    fn dated_names_start_with_the_local_date_and_time() {
+        // YYYY-MM-DD_HHMM_name (gallery file names)
+        let n = crate::media::dated("x.png");
+        let (stamp, rest) = n.split_at(15);
+        assert_eq!(rest, "_x.png", "{n}");
+        let b = stamp.as_bytes();
+        assert!(b[4] == b'-' && b[7] == b'-' && b[10] == b'_', "{n}");
+        assert!(
+            stamp.chars().filter(|c| c.is_ascii_digit()).count() == 12,
+            "{n}"
+        );
+    }
 }
