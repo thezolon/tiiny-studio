@@ -34,7 +34,7 @@ jobs:
         include:
           - { name: Windows, os: windows-2025 }
           - { name: Windows ARM, os: windows-11-arm }
-          - { name: macOS, os: macos-15 }
+          - { name: macOS, os: macos-26 }   # macos-15 (Apple Silicon) often had no free runner within 15 min (2026-12-14)
           - { name: macOS Intel, os: macos-15-intel }   # shipped in the releases, so tested too
           - { name: Linux, os: ubuntu-22.04 }
           - { name: Linux ARM, os: ubuntu-22.04-arm }
