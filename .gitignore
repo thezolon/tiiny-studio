@@ -22,3 +22,5 @@ tools/PLAN-*.md
 docs/DEVICE-INTERNALS.md
 # external/community reference material — local only, never pushed
 docs/reference-external/
+# npm ci in rust/studio-desktop (release workflow)
+node_modules/

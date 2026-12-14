@@ -112,7 +112,11 @@ jobs:
         working-directory: rust/studio-desktop
         env:
           BUNDLES: ${{ matrix.bundles }}
-        run: npx --yes @tauri-apps/cli@2.12.4 build --bundles "$BUNDLES" -- --locked
+        # The Tauri CLI comes from rust/studio-desktop/package-lock.json (pinned version and integrity hashes; its packages
+        # have no install scripts), installed without running any, then run from node_modules without fetching again.
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install tauri build --bundles "$BUNDLES" -- --locked
       - name: Smoke test (the headless server starts, serves the page and says this version)
         shell: bash
         env:
