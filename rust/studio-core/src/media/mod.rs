@@ -554,7 +554,7 @@ pub fn decode_uri(uri: &str) -> Result<(String, Vec<u8>), JobError> {
 /// A result's file name with the local date and time in front, so a file manager sorts results by when they were made
 /// (#58): `<id>-video.mp4` becomes `2026-11-18_2215_<id>-video.mp4`. Fixed length, always safe, still unique.
 pub fn dated(name: &str) -> String {
-    format!("{}_{name}", chrono::Local::now().format("%Y-%m-%d_%H%M"))
+    format!("{}_{name}", jiff::Zoned::now().strftime("%Y-%m-%d_%H%M"))
 }
 
 pub fn save(ctx: &Ctx, name: &str, data: &[u8]) -> Result<String, JobError> {
