@@ -702,11 +702,12 @@ async fn open_folder(State(state): State<AppState>, req: Request) -> Response {
             ])
             .arg(format!("array:string:{}", file_uri(f)))
             .arg("string:");
-            let shown = c
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success());
+            c.stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+            // waits for dbus-send, so off the async threads
+            let shown = tokio::task::spawn_blocking(move || c.status().is_ok_and(|s| s.success()))
+                .await
+                .unwrap_or(false);
             if !shown {
                 let mut c = std::process::Command::new("xdg-open");
                 c.arg(&dir);
@@ -1265,9 +1266,9 @@ async fn icon(
         return not_found().await;
     }
     let dir = state.config.data_dir.join("icons");
-    let _ = std::fs::create_dir_all(&dir);
+    let _ = tokio::fs::create_dir_all(&dir).await;
     let cached = dir.join(format!("{org}__{name}.png"));
-    if !cached.exists() {
+    if !tokio::fs::try_exists(&cached).await.unwrap_or(false) {
         let base = state.settings.current().url;
         let key = format!("{base} {org}/{name}");
         if NO_ICON
@@ -1308,7 +1309,7 @@ async fn icon(
             None => return error(StatusCode::NOT_FOUND, "no icon"),
         }
     }
-    match std::fs::read(&cached) {
+    match tokio::fs::read(&cached).await {
         Ok(b) => (
             [
                 (header::CONTENT_TYPE, "image/png"),

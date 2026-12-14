@@ -199,7 +199,9 @@ async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Option<Value
     .filter(|d| !d.is_empty())?;
     let id = new_id();
     let out = super::dated(&format!("{id}-video.mp4"));
-    std::fs::write(state.store.images.join(&out), data).ok()?; // can't write here: it stays on the device for the next look
+    tokio::fs::write(state.store.images.join(&out), data)
+        .await
+        .ok()?; // can't write here: it stays on the device for the next look
     let secs = num(v.get("seconds"))
         .filter(|x| x.is_finite())
         .map_or(2, |x| py_round(x).max(1));
@@ -255,7 +257,9 @@ async fn recover_session(state: &AppState, to: &Target, s: &Value) -> Option<Val
     let id = new_id();
     let kind = session_kind(model);
     let out = super::dated(&format!("{id}-{kind}.mp3"));
-    std::fs::write(state.store.images.join(&out), mp3).ok()?;
+    tokio::fs::write(state.store.images.join(&out), mp3)
+        .await
+        .ok()?;
     let entry = json!({"id": id, "created": now() as i64, "kind": kind, "seconds": 0, "params": {"model": model, "recovered": true},
         "sources": [], "outputs": [out], "downloads": [], "duration": null, "device": {"music_session": sid, "device_id": to.id}});
     if state.store.add_history(entry).is_err() {
