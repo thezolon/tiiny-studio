@@ -22,7 +22,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 jiff = "0.2"
 roxmltree = "0.20"
 quick-xml = "0.42"
-fancy-regex = "0.14"
+fancy-regex = "0.21"
 encoding_rs = "0.8"
 arboard = { version = "3", default-features = false, features = ["image-data"], optional = true }
 png = "0.17"
