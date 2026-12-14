@@ -1,0 +1,9 @@
+{
+  "name": "tiiny-studio-desktop-build",
+  "private": true,
+  "description": "Pins the Tauri CLI the release workflow builds the desktop app with (npm ci --ignore-scripts).",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}
