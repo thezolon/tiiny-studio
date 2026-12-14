@@ -67,12 +67,12 @@ function deviceForm(dev, firstRun) {
       SET.editing = null;
       renderDeviceLabel();
       toast(dev ? "Device updated" : "Device saved");
-      if (firstRun) { closeSettings(); loadModels(); loadHistory(); if (typeof pollJobs === "function") pollJobs(); }
-      else { refreshSettings(); loadModels(true); }
+      if (firstRun) { closeSettings(); void loadModels(); void loadHistory(); if (typeof pollJobs === "function") void pollJobs(); }
+      else { refreshSettings(); void loadModels(true); }
     } catch (e) { status.className = "set-status bad"; status.textContent = "✕ " + e.message; }
   };
   setTimeout(() => (dev ? key : firstRun ? url : name).focus(), 0);
-  return el("form", { class: "set-form", onsubmit: (e) => { e.preventDefault(); save(); } },
+  return el("form", { class: "set-form", onsubmit: (e) => { e.preventDefault(); void save(); } },
     firstRun ? el("p", { class: "set-intro" }, "Tiiny Studio talks to your device over your network. Enter its address and API key once; they're stored " + (SET.info?.app ? "by the app on this computer" : "on this server, and the key never goes back to the browser") + ". You can add more addresses later (home Wi-Fi, hotspot, USB) and the studio switches to whichever one answers.") : null,
     el("label", { class: "field" }, el("div", { class: "label" }, "Name", el("span", { class: "hint" }, "optional")), name),
     el("label", { class: "field" }, el("div", { class: "label" }, "Device address", el("span", { class: "hint" }, "IP or hostname")), url),
@@ -89,7 +89,7 @@ function deviceForm(dev, firstRun) {
 
 function deviceList() {
   const i = SET.info || {};
-  const act = async (path, body) => { try { SET.info = await api("/api/settings/" + path, { method: "POST", body: JSON.stringify(body) }); renderDeviceLabel(); refreshSettings(); if (path === "activate") loadModels(true); } catch (e) { toast(e.message, "err"); } };
+  const act = async (path, body) => { try { SET.info = await api("/api/settings/" + path, { method: "POST", body: JSON.stringify(body) }); renderDeviceLabel(); refreshSettings(); if (path === "activate") void loadModels(true); } catch (e) { toast(e.message, "err"); } };
   const rows = (i.devices || []).map((d, n) => {
     const st = d.status;
     const lockedNow = d.id === i.active && S.locked && !!st?.ok;  // it answers, but is locked after a restart: not green
@@ -106,7 +106,7 @@ function deviceList() {
       n > 0 ? el("button", { class: "icon-btn sm", type: "button", title: "Move up (higher priority)", "aria-label": `Move ${d.name} up`, onclick: () => act("move", { id: d.id, dir: -1 }) }, "↑") : null,
       active ? null : el("button", { class: "btn-sm", type: "button", disabled: !d.key_set, onclick: () => act("activate", { id: d.id }) }, "Use"),
       el("button", { class: "btn-sm ghost", type: "button", onclick: () => { SET.editing = d.id; refreshSettings(); } }, "Edit"),
-      i.devices.length > 1 ? el("button", { class: "btn-sm ghost dev-del", type: "button", title: "Remove", "aria-label": `Remove ${d.name}`, onclick: () => { if (confirm(`Remove “${d.name}” and its saved key?`)) act("delete", { id: d.id }); } }, "✕") : null);
+      i.devices.length > 1 ? el("button", { class: "btn-sm ghost dev-del", type: "button", title: "Remove", "aria-label": `Remove ${d.name}`, onclick: () => { if (confirm(`Remove “${d.name}” and its saved key?`)) void act("delete", { id: d.id }); } }, "✕") : null);
   });
   const auto = el("label", { class: "auto dev-auto" },
     el("input", { type: "checkbox", checked: !!i.auto, onchange: (e) => act("auto", { auto: e.target.checked }) }),
@@ -176,7 +176,7 @@ function mcpSettings() {
     // the token isn't in every settings answer; "Show token" asks for it (an empty POST answers with it)
     m.on ? [row("mcpUrl", "Endpoint", url),
       m.token ? row("mcpToken", "Token", m.token) : el("button", { class: "btn-sm", type: "button", onclick: () => set({}) }, "Show token"),
-      el("button", { class: "btn-sm", type: "button", onclick: () => { if (confirm("Make a new token? Agents using the old one are locked out until you give them the new one.")) set({ new_token: true }); } }, "New token")] : null);
+      el("button", { class: "btn-sm", type: "button", onclick: () => { if (confirm("Make a new token? Agents using the old one are locked out until you give them the new one.")) void set({ new_token: true }); } }, "New token")] : null);
 }
 
 function settingsBody(firstRun) {

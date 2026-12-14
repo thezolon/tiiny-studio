@@ -46,7 +46,7 @@ function sizeFor() {
     let g = shapes.find((x) => x.id === S.aspect);
     if (S.aspect === "src" && src) {  // closest verified ratio to the source image
       const r = src.w / src.h;
-      g = shapes.reduce((b, x) => Math.abs(Math.log(x.w / x.h / r)) < Math.abs(Math.log(b.w / b.h / r)) ? x : b);
+      g = shapes.reduce((b, x) => Math.abs(Math.log(x.w / x.h / r)) < Math.abs(Math.log(b.w / b.h / r)) ? x : b, shapes[0]);
     }
     g ||= shapes[0];
     return g.sizes.reduce((b, s) => Math.abs(Math.max(...s) - S.res) < Math.abs(Math.max(...b) - S.res) ? s : b);
@@ -344,7 +344,7 @@ async function submitImage() {
     S.jobs.push(j);
     S.view = { job: j.id };
     syncImageJobs(true);
-    if (typeof pollJobs === "function") pollJobs();
+    if (typeof pollJobs === "function") void pollJobs();
   } catch (e) { toast(e.message, "err"); }
 }
 /** Rebuild S.running / S.queue from the server's job list. */
@@ -378,7 +378,7 @@ function notify(entry) {
 }
 function cancelQueued(jid) {
   if (S.view && S.view.job === jid) S.view = imageHistory()[0] ? { id: imageHistory()[0].id, idx: 0 } : null;
-  cancelJob(jid);
+  void cancelJob(jid);
 }
 
 /* ---------- status ---------- */
@@ -474,13 +474,13 @@ function renderStage() {
       el("span", {}, p.size?.replace("x", " × ")),
       p.steps ? el("span", {}, `${p.steps} steps`) : null,
       p.guidance_scale ? el("span", {}, `cfg ${p.guidance_scale}`) : null,
-      p.seed != null ? el("button", { class: "seed-copy", title: "Click to copy seed", onclick: () => { navigator.clipboard?.writeText(String(p.seed)); toast("Seed copied"); } }, `seed ${p.seed}`) : null,
+      p.seed != null ? el("button", { class: "seed-copy", title: "Click to copy seed", onclick: () => copyText(String(p.seed), "Seed copied") }, `seed ${p.seed}`) : null,
       el("span", {}, fmtSec(entry.seconds))),
     entry.note ? el("div", { class: "hint-line warn", role: "status" }, entry.note) : null);
   const cap = S.captions[entry.outputs[idx]];
   if (cap) wrap.append(el("div", { class: "caption-box" }, el("p", {}, cap),
     el("div", { class: "row" }, el("small", {}, "Description"), el("span", { class: "spacer" }),
-      el("button", { class: "linkish", onclick: () => { navigator.clipboard?.writeText(cap); toast("Copied"); } }, "Copy"),
+      el("button", { class: "linkish", onclick: () => copyText(cap) }, "Copy"),
       el("button", { class: "linkish", onclick: () => { setMode("create"); $("#prompt").value = cap; autoGrow(); renderComposer(); $("#prompt").focus(); } }, "Use as prompt"),
       el("button", { class: "linkish", "aria-label": "Dismiss", onclick: () => { delete S.captions[entry.outputs[idx]]; renderStage(); } }, "✕"))));
   const gate = S.describeGate === entry.outputs[idx] && modelGate("vision", "image-reading chat");
@@ -596,8 +596,8 @@ function reuse(entry, focus = true) {
   $("#seed").value = p.seed ?? "";
   S.n = p.n || 1;
   const [w, h] = (p.size || "768x768").split("x").map(Number);
-  const r = w / h, best = ASPECTS.filter((a) => a.w).reduce((b, a) => Math.abs(a.w / a.h - r) < Math.abs(b.w / b.h - r) ? a : b);
-  S.res = [512, 768, 1024].reduce((b, v) => Math.abs(v * v - w * h) < Math.abs(b * b - w * h) ? v : b);
+  const r = w / h, shaped = ASPECTS.filter((a) => a.w), best = shaped.reduce((b, a) => Math.abs(a.w / a.h - r) < Math.abs(b.w / b.h - r) ? a : b, shaped[0]);
+  S.res = [512, 768, 1024].reduce((b, v) => Math.abs(v * v - w * h) < Math.abs(b * b - w * h) ? v : b, 512);
   if (modelSizeList(modelById(S.model))) S.res = Math.max(w, h);
   let ready = Promise.resolve();
   const sources = () => Promise.all(entry.sources.map(async (f) => { const b = await (await fetch("/images/" + f)).blob(); return readImage(new File([b], f, { type: b.type })); }));
@@ -615,14 +615,14 @@ function reuse(entry, focus = true) {
 async function rerun(entry) {
   await reuse(entry, false);
   if (!S.seedLocked) $("#seed").value = "";
-  submitImage();
+  void submitImage();
 }
 async function variations(entry) {
   await reuse(entry, false);
   S.n = 4;
   if (!S.seedLocked) $("#seed").value = "";
   S.grid = true;
-  submitImage();
+  void submitImage();
   S.n = 1;
 }
 async function deleteImage(entry) {
@@ -703,9 +703,9 @@ $("#modeEdit").onclick = () => setMode("edit");
 $("#modeText").onclick = () => { if (S.mode !== "text") { setMode("text"); S.sources = []; renderComposer(); } };
 $("#improveBtn").onclick = improvePrompt;
 $("#prompt").addEventListener("input", () => { autoGrow(); renderComposer(); });
-$("#prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitImage(); } });
+$("#prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submitImage(); } });
 $("#go").onclick = submitImage;
-$("#fileInput").onchange = (e) => { addFiles(e.target.files, true); e.target.value = ""; };
+$("#fileInput").onchange = (e) => { void addFiles(e.target.files, true); e.target.value = ""; };
 // Resolution buttons are rebuilt per model/shape in renderComposer().
 $("#nDec").onclick = () => { S.n = Math.max(1, S.n - 1); renderComposer(); };
 $("#nInc").onclick = () => { S.n = Math.min(4, S.n + 1); renderComposer(); };
@@ -733,7 +733,7 @@ document.addEventListener("paste", (e) => {
   e.preventDefault();
   const full = S.mode !== "text" && S.sources.length >= Math.max(1, caps(modelById(S.model)).maxRefs);
   const label = srcLabel();
-  addFiles(files);
+  void addFiles(files);
   if (!full) toast("Pasted as " + label);
 });
 // drag files anywhere
@@ -741,7 +741,7 @@ let dragDepth = 0;
 window.addEventListener("dragenter", (e) => { if ([...e.dataTransfer.types].includes("Files")) { dragDepth++; $("#dropveil").classList.add("show"); } });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#dropveil").classList.remove("show"); } });
 window.addEventListener("dragover", (e) => e.preventDefault());
-window.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("#dropveil").classList.remove("show"); if (S.ws && S.ws !== "image") wsFiles([...e.dataTransfer.files]); else addFiles(e.dataTransfer.files); });
+window.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("#dropveil").classList.remove("show"); if (S.ws && S.ws !== "image") wsFiles([...e.dataTransfer.files]); else void addFiles(e.dataTransfer.files); });
 
 // keyboard
 document.addEventListener("keydown", (e) => {
@@ -755,16 +755,16 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") { stepImage(1); e.preventDefault(); }
   else if (e.key === "ArrowLeft") { stepImage(-1); e.preventDefault(); }
   else if (!entry) return;
-  else if (e.key === "e") useAsSource("/images/" + entry.outputs[S.view.idx || 0]);
-  else if (e.key === "v") { rerun(entry); toast("Queued a variation (V). Cancel it from the jobs pill if you didn't mean to."); }
-  else if (e.key === "r") reuse(entry);
+  else if (e.key === "e") useAsSource("/images/" + entry.outputs[S.view.idx || 0]).catch((err) => toast(err.message, "err"));
+  else if (e.key === "v") rerun(entry).then(() => toast("Queued a variation (V). Cancel it from the jobs pill if you didn't mean to."), (err) => toast(err.message, "err"));
+  else if (e.key === "r") void reuse(entry);
   else if (e.key === "c" && entry.sources.length) { S.compare = !S.compare; renderStage(); }
   else if (e.key === "d") document.querySelector(".toolbar a[download]")?.click();
 });
 
 // ask for completion notifications on first run (generations are slow)
-$("#go").addEventListener("click", () => { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); }, { once: true });
+$("#go").addEventListener("click", () => { if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission(); }, { once: true });
 // Jobs run on the server, so leaving or reloading the page doesn't lose them.
 
 syncSliders(); autoGrow(); renderAll();
-loadModels(); loadHistory();
+void loadModels(); void loadHistory();

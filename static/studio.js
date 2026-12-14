@@ -75,7 +75,7 @@ function plainError(msg) {
   const out = wrong ? wrong[1][0].toUpperCase() + wrong[1].slice(1) + ". Check the address in Settings."
     : /^Device unreachable/.test(raw) ? UNREACHABLE
     : raw.replace(/\s*\(https?:\/\/[^\s)]*\)/g, "").replace(/https?:\/\/\S*\/(?:api|v1)\/\S*/g, "the device");
-  if (out !== raw) console.info("[tiiny-studio] error details:", raw);
+  if (out !== raw) console.info("[tiiny-studio] error details:", raw.replace(/[\r\n]+/g, " "));
   return out;
 }
 
@@ -114,13 +114,13 @@ async function loadModels(quiet = false) {
     S.others = S.allModels.filter((m) => m.workspace !== "image");
     if (S.locked) toast("Your Tiiny is unlocked");
     S.deviceOk = true; S.keyRejected = false; S.locked = false;
-    if (typeof recoverFromDevice === "function") recoverFromDevice();
+    if (typeof recoverFromDevice === "function") void recoverFromDevice();
     for (const id of Object.keys(S.loading)) {
       const m = modelById(id);
       if (m && m.status === "running") {
         delete S.loading[id]; toast(`${shortName(id)} is loaded`);
         if (m.workspace === "image" && !(S.mode === "edit" && !canEditModel(id))) selectModel(id);  // don't kick the user out of an edit
-        if (m.type === "Image-to-Text" && S.ocrPending) { const u = S.ocrPending; S.ocrPending = null; ocrImage(u, id); }  // read what was waiting
+        if (m.type === "Image-to-Text" && S.ocrPending) { const u = S.ocrPending; S.ocrPending = null; void ocrImage(u, id); }  // read what was waiting
       }
       // the device lists a load as pending while it works; if it's back to stopped, the Tiiny gave up on it
       else if (m && m.status === "stopped" && Date.now() - S.loading[id] > 30e3) { delete S.loading[id]; toast(`The Tiiny stopped loading ${shortName(id)}. Try again, or unload something first.`, "err"); }
@@ -223,7 +223,7 @@ function renderModelBtn() {
 
 /* ---------- models drawer ---------- */
 const NPU_COLORS = ["#ff7a45", "#60a5fa", "#a78bfa", "#34d399", "#f472b6", "#fbbf24"];
-function openDrawer() { if (typeof pollStats === "function") setTimeout(pollStats, 0); if (typeof loadStore === "function") loadStore(); S.drawer = true; $("#drawerBody").scrollTop = 0; $("#scrim").classList.add("show"); renderDrawer(); openModal($("#drawer")); loadModels(true); }
+function openDrawer() { if (typeof pollStats === "function") setTimeout(pollStats, 0); if (typeof loadStore === "function") void loadStore(); S.drawer = true; $("#drawerBody").scrollTop = 0; $("#scrim").classList.add("show"); renderDrawer(); openModal($("#drawer")); void loadModels(true); }
 function closeDrawer() { S.drawer = false; S.confirm = null; S.mconfirm = null; $("#scrim").classList.remove("show"); closeModal($("#drawer")); }
 
 function renderDrawer() { if (S.drawer) keepFocus($("#drawer"), drawDrawer); }  // it redraws on every poll
@@ -362,7 +362,7 @@ async function launch(id) {
   S.loading[id] = Date.now(); renderDrawer(); renderModelBtn(); renderComposer();
   try { await api("/api/model/launch", { method: "POST", body: JSON.stringify({ id }) }); }
   catch (e) { delete S.loading[id]; toast(`Couldn't load ${shortName(id)}: ${e.message}`, "err"); }
-  loadModels(true);
+  void loadModels(true);
 }
 async function stopModel(id, label, silent) {
   try {
@@ -376,7 +376,7 @@ async function stopModel(id, label, silent) {
 function wireDrop(node, take = addFiles) {
   node.addEventListener("dragover", (e) => { e.preventDefault(); node.classList.add("over"); });
   node.addEventListener("dragleave", () => node.classList.remove("over"));
-  node.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); node.classList.remove("over"); $("#dropveil").classList.remove("show"); take(e.dataTransfer.files); });
+  node.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); node.classList.remove("over"); $("#dropveil").classList.remove("show"); void take(e.dataTransfer.files); });
 }
 /** Open the file picker; take gets the chosen files. The input sits in the page until it's used: a detached one can be
     garbage-collected while the dialog is open, and then the choice is silently lost (#95). */
@@ -399,7 +399,7 @@ function fileZone(node, z) {  // returns what to put on the page: node itself, o
   node.addEventListener("pointerdown", () => { pasteLast = z.key; });
   // The async clipboard API only hands over images (not audio files), and only on https/localhost.
   if (z.what === "image" && navigator.clipboard?.read) {
-    const paste = (e) => { e.preventDefault(); e.stopPropagation(); pasteLast = z.key; clipboardPaste(z); };
+    const paste = (e) => { e.preventDefault(); e.stopPropagation(); pasteLast = z.key; void clipboardPaste(z); };
     const btn = el("button", { class: "paste-btn", type: "button", title: "Paste an image from the clipboard", onclick: paste }, "Paste");
     // a button can't hold a button: beside a button zone, Paste sits over its corner instead of inside it
     if (node.tagName === "BUTTON") return el("div", { class: "drop-wrap" + (node.classList.contains("compact") ? " compact" : "") }, node, btn);
@@ -451,7 +451,7 @@ let lastPoll = Date.now();
 setInterval(() => {
   const fast = S.drawer || S.locked || Object.keys(S.loading).length;  // locked: notice the unlock within seconds
   if (Date.now() - lastPoll < (fast ? 2500 : 30000)) return;
-  lastPoll = Date.now(); loadModels(true);
+  lastPoll = Date.now(); void loadModels(true);
 }, 1000);
 
 /* Fields are built as <div class="field"><div class="label">Name</div><control>. Give each control that has no name of

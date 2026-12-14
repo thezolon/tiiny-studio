@@ -75,7 +75,7 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
       zone: label, title: label, hint: "Drop, paste or click", take: (f) => this.take(which, f[0]) });
     const prompt = el("textarea", { rows: "4", placeholder: "What happens in the clip: subject, motion, camera, sound…",
       oninput: (e) => { V.prompt = e.target.value; store.set("video.prompt", V.prompt); this.renderFoot(); },
-      onkeydown: (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this.submit(); } }, V.prompt);
+      onkeydown: (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void this.submit(); } }, V.prompt);
     const vm = modelForTool("video");
     return [
       el("div", { class: "hint-line warn", style: "margin:0 0 14px" }, `Video is slow on the Tiiny: about ${fmtSec(this.estimate())} for these settings`

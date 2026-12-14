@@ -67,7 +67,7 @@ function noteDownloads(list, answer, models) {
   if (answer.queue) S.dlQueue = answer.queue;
   if (answer.missing) S.missing = answer.missing;
   if (S.dlQueue.stopped && S.dlQueue.stopped !== stoppedBefore) toast(`The download queue stopped. ${S.dlQueue.stopped}`, "err");
-  if (S.checking.size) { if (models) settle(models, now); else loadStore(); }
+  if (S.checking.size) { if (models) settle(models, now); else void loadStore(); }
   renderModelBtn();
 }
 function settle(models, now) {
@@ -83,7 +83,7 @@ function settle(models, now) {
   if (done.length) {
     for (const id of done) announce(`${mmName(id)}: download finished`);
     toast(done.length === 1 ? `${mmName(done[0])} is on your Tiiny` : `${done.length} downloads finished`);
-    loadModels(true);
+    void loadModels(true);
   }
 }
 // Fast while the drawer is open (the catalog poll in studio.js runs then too), every 5 s while something is going on.
@@ -93,9 +93,9 @@ setInterval(() => {
   const every = open ? 2500 : active ? 5000 : 0;
   if (!every || Date.now() - lastStorePoll < every || S.deviceOk === false) return;
   lastStorePoll = Date.now();
-  (open || S.checking.size ? loadStore : loadDownloads)();
+  void (open || S.checking.size ? loadStore : loadDownloads)();
 }, 1000);
-loadDownloads();  // a download started earlier (or in the TiinyOS app) shows from the start
+void loadDownloads();  // a download started earlier (or in the TiinyOS app) shows from the start
 
 /* ---------- the header button: "Downloading X · 34%" while a download runs ---------- */
 function dlBadge() {
@@ -128,7 +128,7 @@ function openStore(ws) {
 function setMtab(id) {
   S.mtab = id; S.mconfirm = null; store.set("modelsTab", id);
   $("#drawerBody").scrollTop = 0; renderDrawer();
-  if (id === "store" && !S.store) loadStore();
+  if (id === "store" && !S.store) void loadStore();
 }
 
 function eta(id, p) {
@@ -378,7 +378,7 @@ async function mmPost(action, id, done, body = {}) {
   } finally {
     delete S.mmBusy[id];
     await loadStore();
-    loadModels(true);
+    void loadModels(true);
   }
 }
 /** queue {ids, kind, confirm}, dequeue {id} or {all}, resume, dismiss {id}: the server's download queue. */
