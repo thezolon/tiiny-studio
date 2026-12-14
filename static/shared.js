@@ -42,7 +42,7 @@ async function submitJob(kind, payload, label) {
   const est = typeof payload.est === "number" ? payload.est : undefined;
   const load = m && m.status !== "running" ? true : undefined;  // the queue loads it at the job's turn (#78)
   const job = await api("/api/jobs", { method: "POST", body: JSON.stringify({ kind, model: m?.id, label, est, load, ...payload }) });
-  S.jobs.push(job); renderJobsPill(); pollJobs();
+  S.jobs.push(job); renderJobsPill(); void pollJobs();
   return job;
 }
 async function pollJobs() {
@@ -68,7 +68,7 @@ async function pollJobs() {
   renderJobsPill();
   for (const k of ["audio", "mesh", "video"]) { const m = WS[k].mod(); if (m?.mounted && S.ws === k) m.renderJobs?.(); }
   const active = S.jobs.some((j) => j.status === "queued" || j.status === "running");
-  if (active && typeof pollStats === "function" && !statsTimer) pollStats();
+  if (active && typeof pollStats === "function" && !statsTimer) void pollStats();
   jobTimer = setTimeout(pollJobs, active ? 1500 : 15000);
 }
 const jobNote = new Map();  // job id -> the state last announced
@@ -184,7 +184,7 @@ function renderJobsMenu() {
     S.failed.length > 1 ? el("div", { class: "jobs-menu-foot" }, el("span", {}, `${S.failed.length} failed`), el("button", { class: "btn-sm ghost", onclick: () => dismissFailed() }, "Dismiss all")) : null,
     act.length > 1 || waiting.length ? el("div", { class: "jobs-menu-foot" },
       el("span", {}, last?.end ? `Queue done around ${clock(last.end)}` : "The queue's end time isn't known yet"),
-      waiting.length > 1 ? el("button", { class: "btn-sm ghost", ...onPress((b) => { b.disabled = true; b.textContent = "Removing…"; Promise.all(waiting.map((w) => api(`/api/jobs/${w.id}/cancel`, { method: "POST", body: "{}" }).catch(() => {}))).then(pollJobs); }) },
+      waiting.length > 1 ? el("button", { class: "btn-sm ghost", ...onPress((b) => { b.disabled = true; b.textContent = "Removing…"; void Promise.all(waiting.map((w) => api(`/api/jobs/${w.id}/cancel`, { method: "POST", body: "{}" }).catch(() => {}))).then(pollJobs); }) },
         `Remove all ${waiting.length} waiting`) : null) : null].filter(Boolean)));  // replaceChildren would print a null
 }
 /** When each job should start and finish, from its estimate (est, seconds) and the jobs ahead of it: a running job's
@@ -219,14 +219,14 @@ document.addEventListener("keydown", (e) => {
 });
 const STOPPING = "Stopping: the Tiiny finishes its current step, then the result is thrown away";
 /** Cancel from a button: it shows "Stopping…" at once, since a running job ends only when the device answers. */
-function stopButton(btn, id) { btn.disabled = true; btn.textContent = "Stopping…"; btn.title = STOPPING; cancelJob(id); }
+function stopButton(btn, id) { btn.disabled = true; btn.textContent = "Stopping…"; btn.title = STOPPING; void cancelJob(id); }
 /** For buttons in views that redraw while a job runs (every poll): a click needs press and release on the same
  *  element, so a redraw in between swallowed it. Act on the press; keyboard activation still comes as a click. */
 const onPress = (act) => ({
   onpointerdown: (e) => { if (e.button === 0) { e.preventDefault(); act(e.currentTarget); } },
   onclick: (e) => { if (e.detail === 0) act(e.currentTarget); },
 });
-async function cancelJob(id) { try { await api(`/api/jobs/${id}/cancel`, { method: "POST", body: "{}" }); } catch (e) { toast(e.message, "err"); } pollJobs(); }
+async function cancelJob(id) { try { await api(`/api/jobs/${id}/cancel`, { method: "POST", body: "{}" }); } catch (e) { toast(e.message, "err"); } void pollJobs(); }
 
 /* Once per page load, when the Tiiny first answers: save what it finished but the gallery never got (the studio restarted
  * mid-render, or another studio made it). The first call on a studio only takes stock, so old results are never imported. */
@@ -262,7 +262,7 @@ function loadedInfo(m, onLoad) {
   const got = S.modelInfo[m.id];
   if (got === undefined) {
     S.modelInfo[m.id] = "loading";
-    api("/api/model/info?id=" + encodeURIComponent(m.id)).then((r) => { S.modelInfo[m.id] = r.info || {}; }).catch(() => { S.modelInfo[m.id] = {}; }).then(onLoad);
+    void api("/api/model/info?id=" + encodeURIComponent(m.id)).then((r) => { S.modelInfo[m.id] = r.info || {}; }).catch(() => { S.modelInfo[m.id] = {}; }).then(onLoad);
   }
   return got && got !== "loading" && Object.keys(got).length ? got : null;
 }
@@ -365,7 +365,7 @@ function openPicker(btn, models, cur, choose, byKey) {
       x.id === cur ? el("span", { class: "pick-check", "aria-hidden": "true" }, "✓") : null];
     const act = ready
       ? el("button", { class: "btn-sm ghost", disabled: !!x.busy, title: x.busy ? "Busy with a job" : "Free its NPU memory", "aria-label": `Unload ${shortName(x.id)}`, onclick: async () => { closePicker(true); await stopModel(x.id); if (document.activeElement === document.body) focusPicker(); } }, "Unload")
-      : el("button", { class: "btn-sm accent", disabled: loading, "aria-label": `Load ${shortName(x.id)}`, onclick: () => { closePicker(); choose(x.id); loadModel(x.id); } }, loading ? "Loading…" : "Load");
+      : el("button", { class: "btn-sm accent", disabled: loading, "aria-label": `Load ${shortName(x.id)}`, onclick: () => { closePicker(); choose(x.id); void loadModel(x.id); } }, loading ? "Loading…" : "Load");
     return el("div", { class: "pick-row", "aria-current": x.id === cur },
       ready ? el("button", { class: "pick-use", title: x.id === cur ? "In use" : "Use this model", onclick: () => { if (x.id !== cur) choose(x.id); closePicker(true); } }, ...body)
         : el("span", { class: "pick-use" }, ...body), act);
@@ -512,6 +512,12 @@ async function fileToWavClip(blob, rate = 24000, maxSec = 0) {
 }
 
 /** Mic recorder with a live level meter. */
+/** Copy text and say so only when it worked. Browsers offer no clipboard on a plain-HTTP network address (the studio
+ *  opened from another PC, e.g. Docker), so say what to use instead. */
+function copyText(text, msg = "Copied") {
+  if (!navigator.clipboard?.writeText) return toast("Copying needs the desktop app, localhost or an HTTPS address", "err");
+  navigator.clipboard.writeText(text).then(() => toast(msg), () => toast("Couldn't copy", "err"));
+}
 function createRecorder(onLevel) {
   let rec, stream, chunks = [], raf, analyser;
   return {
@@ -586,7 +592,7 @@ function makePlayer(url, { big = false } = {}) {
   audio.onplay = () => { if (currentAudio && currentAudio !== audio) currentAudio.pause(); currentAudio = audio; btn.replaceChildren(icon("i-pause")); tick(); };
   audio.onpause = audio.onended = () => { btn.replaceChildren(icon("i-play")); redraw(); };
   btn.onclick = () => (audio.paused ? audio.play() : audio.pause());
-  canvas.onclick = (e) => { if (!audio.duration) return; const r = canvas.getBoundingClientRect(); audio.currentTime = (e.clientX - r.left) / r.width * audio.duration; redraw(); if (audio.paused) audio.play(); };
+  canvas.onclick = (e) => { if (!audio.duration) return; const r = canvas.getBoundingClientRect(); audio.currentTime = (e.clientX - r.left) / r.width * audio.duration; redraw(); if (audio.paused) audio.play().catch(() => {}); };
   canvas.onkeydown = (e) => {  // keyboard seeking: arrows 5 s, Home/End
     const d = audio.duration; if (!d || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = { ArrowLeft: audio.currentTime - 5, ArrowRight: audio.currentTime + 5, Home: 0, End: d }[e.key];
@@ -750,7 +756,7 @@ function mediaWS(c) {
       $(`#${p}Meta`).textContent = m ? shortName(m.id) + (loaded ? "" : loads ? " · loads when its turn comes" : " · not loaded") + extra : "";
       return { m, ready: loaded || !!loads, loads };
     },
-    entries() { return S.history.filter(c.own); },
+    entries() { return S.history.filter((e) => c.own(e)); },
     /** The queued or running job on show, if any; a finished one drops back to the newest result. */
     liveJob() {
       if (!st.view?.job) return null;
@@ -795,4 +801,4 @@ function mediaWS(c) {
 }
 
 // DOMContentLoaded fires after every classic script (audio.js, mesh.js) has run.
-document.addEventListener("DOMContentLoaded", () => { setWs(S.ws); pollJobs(); });
+document.addEventListener("DOMContentLoaded", () => { setWs(S.ws); void pollJobs(); });

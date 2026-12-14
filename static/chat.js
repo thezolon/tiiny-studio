@@ -209,10 +209,10 @@ async function chatSend(again) {
   } catch (e) { reply.error = e.message; }
   delete reply.pending; delete reply.status;
   C.busy = false; C.job = null;
-  if (reply.artifacts.length) loadHistory();  // made things are in the gallery now
+  if (reply.artifacts.length) void loadHistory();  // made things are in the gallery now
   ChatWS.render();
-  chatPersist();
-  pollJobs();
+  void chatPersist();
+  void pollJobs();
 }
 /** Try again after a failed or stopped reply: the same message goes out once more (what's typed in the box stays). */
 function chatRetry(reply) {
@@ -220,14 +220,14 @@ function chatRetry(reply) {
   if (C.busy || i < 1 || user?.role !== "user") return;
   if (!runningChat()) { const dp = deviceProblem(); return void toast(dp ? `${dp.title} ${dp.text}` : "No chat model is loaded. Load one from the Models panel.", "err"); }
   msgs.splice(i - 1, 2);
-  chatSend({ text: user.text, attach: user.attach || [] });
+  void chatSend({ text: user.text, attach: user.attach || [] });
 }
 // thinking boxes the user opened or closed by hand stay that way while the reply streams (not saved with the chat)
 const thinkOpen = new WeakMap();
 async function chatPersist() {
   if (!C.save || !C.cur.messages.length) return;
   try { await api(`/api/chats/${C.cur.id}`, { method: "POST", body: JSON.stringify({ title: C.cur.title, created: C.cur.created, messages: C.cur.messages }) }); } catch (e) { toast(e.message, "err"); }
-  ChatWS.loadList();
+  void ChatWS.loadList();
 }
 function autoGrowChat() { const b = $("#chatInput"); if (!b) return; b.style.height = "auto"; b.style.height = Math.min(240, b.scrollHeight) + "px"; }
 
@@ -243,7 +243,7 @@ const ChatWS = {
         el("div", { class: "chat-list", id: "chatList" }),
         el("div", { class: "chat-side-foot" },
           el("label", { class: "chat-opt", title: "Keep conversations in the studio's data folder (chats) so you can come back to them. Off: nothing is written to disk." },
-            el("input", { type: "checkbox", checked: C.save, onchange: (e) => { C.save = e.target.checked; store.set("chat.save", C.save); if (C.save) chatPersist(); } }), "Save chats"))),
+            el("input", { type: "checkbox", checked: C.save, onchange: (e) => { C.save = e.target.checked; store.set("chat.save", C.save); if (C.save) void chatPersist(); } }), "Save chats"))),
       el("div", { class: "chat-scrim", onclick: () => this.sheet(false) }),
       el("section", { class: "chat-main" },
         el("div", { class: "chat-head", id: "chatHead" }),
@@ -251,7 +251,7 @@ const ChatWS = {
         el("div", { class: "chat-composer", id: "chatComposer" })));
     // drop or paste pictures and documents onto the composer (once: the composer element stays, its contents re-render)
     fileZone($("#chatComposer"), { key: "chat", accept: { test: () => true }, what: "file", label: "attachment", take: chatAttach });
-    this.loadList();
+    void this.loadList();
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#chatSide")?.classList.contains("open")) this.sheet(false); });
   },
   /** Below 900 px the chat list is a sheet over the chat (opened by the Chats button in the head). */
@@ -283,7 +283,7 @@ const ChatWS = {
     if (!confirm("Delete this chat? It's removed completely (pictures it made stay in the gallery).")) return;
     try { await api(`/api/chats/${id}/delete`, { method: "POST", body: "{}" }); } catch (e) { return toast(e.message, "err"); }
     if (C.cur?.id === id && !C.busy) C.cur = newChat();
-    this.loadList(); this.render();
+    void this.loadList(); this.render();
   },
   render(toBottom) {
     if (!this.mounted) return;
@@ -364,7 +364,7 @@ const ChatWS = {
       x.error ? el("div", { class: "msg-error" }, plainError(x.error),
         el("button", { class: "btn-sm", disabled: C.busy, title: "Send the same message again", onclick: () => chatRetry(x) }, "Try again")) : null,
       !x.pending && !x.error ? el("div", { class: "msg-meta" }, [x.model && shortName(x.model), x.seconds && `${x.seconds}s`].filter(Boolean).join(" · "),
-        el("button", { class: "btn-sm ghost", title: "Copy the reply", onclick: () => { navigator.clipboard?.writeText(x.text || ""); toast("Copied"); } }, "Copy")) : null);
+        el("button", { class: "btn-sm ghost", title: "Copy the reply", onclick: () => copyText(x.text || "") }, "Copy")) : null);
   },
   artifact(a) {
     const url = "/images/" + (a.outputs || [])[0];
@@ -384,8 +384,8 @@ const ChatWS = {
     const typing = old && document.activeElement === old ? [old.selectionStart, old.selectionEnd, old.selectionDirection] : null;
     const input = el("textarea", { id: "chatInput", rows: "1", placeholder: C.busy ? "Wait for the reply…" : "Message your Tiiny",
       // a touch keyboard has no Shift+Enter: there Enter starts a new line and the Send button sends
-      oninput: autoGrowChat, onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(hover: none)").matches) { e.preventDefault(); chatSend(); } } }, prev);
-    const file = el("input", { type: "file", hidden: true, multiple: true, accept: DOC_ACCEPT, onchange: (e) => { chatAttach(e.target.files); e.target.value = ""; } });
+      oninput: autoGrowChat, onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(hover: none)").matches) { e.preventDefault(); void chatSend(); } } }, prev);
+    const file = el("input", { type: "file", hidden: true, multiple: true, accept: DOC_ACCEPT, onchange: (e) => { void chatAttach(e.target.files); e.target.value = ""; } });
     const toggle = (key, label, title) => el("button", { class: "btn-sm toggle", "aria-pressed": String(C[key]), title, onclick: () => { C[key] = !C[key]; store.set("chat." + key, C[key]); this.renderComposer(); } }, label);
     box.replaceChildren(...[
       C.attach.length ? el("div", { class: "chat-attach" }, C.attach.map((a, i) => el("span", { class: "att" },
@@ -407,6 +407,6 @@ const ChatWS = {
     autoGrowChat();
     if (typing) { input.focus({ preventScroll: true }); input.setSelectionRange(...typing); }
   },
-  files(files) { chatAttach(files); return "attachment"; },
+  files(files) { void chatAttach(files); return "attachment"; },
   onModels() { if (this.mounted && S.ws === "chat") this.render(); },
 };

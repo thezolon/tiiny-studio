@@ -17,7 +17,7 @@ async function askUpdateCheck() {
     try { await api("/api/settings/updates", { method: "POST", body: JSON.stringify({ update_check: on }) }); }
     catch (e) { toast(e.message, "err"); return; }
     note.remove();
-    if (on) checkUpdate();
+    if (on) void checkUpdate();
   };
   const note = el("div", { class: "toast notice", role: "group", "aria-label": "Check for updates automatically?" },
     el("b", {}, "Check for updates automatically?"),
@@ -83,7 +83,7 @@ function closeUpdate() { closeModal($("#updateModal")); }
 function updateSettings() {
   const i = SET.info || {};
   const set = async (on) => {
-    try { SET.info = await api("/api/settings/updates", { method: "POST", body: JSON.stringify({ update_check: on }) }); refreshSettings(); if (on) checkUpdate(); else { UPD.info = null; renderUpdatePill(); } }
+    try { SET.info = await api("/api/settings/updates", { method: "POST", body: JSON.stringify({ update_check: on }) }); refreshSettings(); if (on) void checkUpdate(); else { UPD.info = null; renderUpdatePill(); } }
     catch (e) { toast(e.message, "err"); refreshSettings(); }
   };
   return el("div", { class: "set-network set-swap" },
@@ -95,4 +95,4 @@ function updateSettings() {
 $("#updateOpen").onclick = openUpdate;
 $("#updateDismiss").onclick = dismissUpdate;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#updateModal").classList.contains("show")) { e.stopPropagation(); closeUpdate(); } }, true);
-document.addEventListener("DOMContentLoaded", async () => { await askUpdateCheck(); checkUpdate(); });
+document.addEventListener("DOMContentLoaded", async () => { await askUpdateCheck(); void checkUpdate(); });

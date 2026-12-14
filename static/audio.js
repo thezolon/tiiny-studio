@@ -82,8 +82,8 @@ const AudioWS = {
       top: [el("div", { class: "seg tool-seg", role: "group", "aria-label": "Audio tool", id: "aTools" })],
       foot: [el("span", { id: "aMeta" }, ""), el("span", {}, el("kbd", {}, "Ctrl"), " ", el("kbd", {}, "Enter"))],
       bar: [el("span", { class: "spacer" }), el("span", { class: "hint", style: "color:var(--faint);font-weight:450" }, el("kbd", {}, "Space"), " play/pause")] });
-    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.submit(); } });
-    this.loadVoices();
+    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void this.submit(); } });
+    void this.loadVoices();
   },
   async loadVoices() { try { A.voices = await api("/api/voices"); } catch { A.voices = []; } if (!A.voices.some((v) => v.id === A.speech.voiceId)) A.speech.voiceId = A.voices[0]?.id || null; this.render(); },
 
@@ -169,9 +169,9 @@ const AudioWS = {
     const sp = A.speech;
     // a card is a group: pick, preview and delete are sibling buttons (a button can't hold buttons)
     return [...A.voices.map((v) => { const on = sp.voiceId === v.id && !sp.clip && !sp.speaker; return el("div", { class: "voice-card" + (on ? " on" : "") },
-        el("button", { class: "vplay", title: "Preview", "aria-label": `Preview ${v.name}`, onclick: () => { const a = new Audio("/images/" + v.file); if (currentAudio) currentAudio.pause(); currentAudio = a; a.play(); } }, icon("i-play")),
+        el("button", { class: "vplay", title: "Preview", "aria-label": `Preview ${v.name}`, onclick: () => { const a = new Audio("/images/" + v.file); if (currentAudio) currentAudio.pause(); currentAudio = a; a.play().catch(() => {}); } }, icon("i-play")),
         el("button", { class: "vpick", "aria-pressed": on, onclick: () => { sp.voiceId = v.id; sp.clip = null; sp.speaker = null; store.set("audio.voice", v.id); store.set("audio.speaker", null); this.render(); } }, el("span", { class: "vname" }, v.name)),
-        el("button", { class: "vdel", title: "Delete voice", "aria-label": `Delete voice ${v.name}`, onclick: async () => { if (!confirm(`Delete voice “${v.name}”?`)) return; try { await api("/api/voices/" + v.id, { method: "DELETE" }); } catch (err) { toast(err.message, "err"); } this.loadVoices(); } }, "✕")); }),
+        el("button", { class: "vdel", title: "Delete voice", "aria-label": `Delete voice ${v.name}`, onclick: async () => { if (!confirm(`Delete voice “${v.name}”?`)) return; try { await api("/api/voices/" + v.id, { method: "DELETE" }); } catch (err) { toast(err.message, "err"); } void this.loadVoices(); } }, "✕")); }),
       el("button", { class: "voice-card add", "aria-pressed": !!sp.clip || (!A.voices.length && !sp.speaker), onclick: () => { sp.clip = sp.clip || { pending: true }; sp.speaker = null; this.render(); } }, "+ New voice")];
   },
   clipEditor() {
@@ -218,7 +218,7 @@ const AudioWS = {
       const maxSec = target === "speech" ? 20 : target === "song" ? STYLE_REF_MAX : 0;
       const clip = await fileToWavClip(blob, rate, maxSec);
       clip.name = name || blob.name || "clip";
-      if (target === "speech") { A.speech.clip = clip; A.speech.clipName = A.speech.clipName || (blob.name || "My voice").replace(/\.\w+$/, ""); if (modelForTool("transcribe")?.status === "running" && !A.speech.clipText) this.autoTranscribe(); }
+      if (target === "speech") { A.speech.clip = clip; A.speech.clipName = A.speech.clipName || (blob.name || "My voice").replace(/\.\w+$/, ""); if (modelForTool("transcribe")?.status === "running" && !A.speech.clipText) void this.autoTranscribe(); }
       if (target === "transcribe") A.transcribe.clip = clip;
       if (target === "song") A.song.ref = clip;
       this.render();
@@ -237,7 +237,7 @@ const AudioWS = {
     try {
       const v = await api("/api/voices", { method: "POST", body: JSON.stringify({ name: sp.clipName || "My voice", audio: sp.clip.uri, text: sp.clipText }) });
       sp.clip = null; sp.clipText = ""; sp.clipName = ""; sp.voiceId = v.id; store.set("audio.voice", v.id);
-      toast(`Saved voice “${v.name}”`); this.loadVoices();
+      toast(`Saved voice “${v.name}”`); void this.loadVoices();
     } catch (e) { toast(e.message, "err"); }
   },
 
@@ -373,7 +373,7 @@ const AudioWS = {
     if (!G.caption.trim()) return toast("Describe the style first: the lyrics follow it");
     const shape = G.seconds <= 45 ? "one verse and one chorus" : G.seconds <= 120 ? "verse, chorus, verse, chorus" : "verse, chorus, verse, chorus, bridge, chorus";
     const draft = G.lyrics.trim() && G.lyrics.trim() !== LYRICS_TEMPLATE ? `\nBuild on these ideas or draft lines:\n${G.lyrics.trim()}` : "";
-    this.runHelper("lyrics", "lyrics", { text: `Song style: ${G.caption.trim()}\nLength: about ${G.seconds} seconds, so ${shape}.${draft}` }, "Writing lyrics", (text) => {
+    void this.runHelper("lyrics", "lyrics", { text: `Song style: ${G.caption.trim()}\nLength: about ${G.seconds} seconds, so ${shape}.${draft}` }, "Writing lyrics", (text) => {
       const before = G.lyrics;
       G.lyrics = text;
       return { what: "Lyrics written", undo: () => { G.lyrics = before; } };
@@ -383,7 +383,7 @@ const AudioWS = {
     const L = A.loop;
     if (!L.desc.trim()) return toast("Describe the loop in your own words first");
     const vocab = `Vocabulary\nInstruments: ${Object.values(FAMILIES).flat().join(", ")}\nCharacter: ${CHARACTER.join(", ")}\nPhrase: ${PHRASE.join(", ")}\nEffects: ${FX.join(", ")}`;
-    this.runHelper("tags", "tags", { text: `Description: ${L.desc.trim()}`, context: vocab }, "Suggesting loop tags", (text) => {
+    void this.runHelper("tags", "tags", { text: `Description: ${L.desc.trim()}`, context: vocab }, "Suggesting loop tags", (text) => {
       const snap = { family: L.family, role: L.role, character: new Set(L.character), phrase: new Set(L.phrase), fx: new Set(L.fx), custom: L.custom };
       const tags = text.split(",").map((t) => t.trim()).filter((t) => t && !/\b(bpm|bars?|major|minor|drums?)\b/i.test(t));
       const find = (list, t) => list.find((x) => x.toLowerCase() === t.toLowerCase());
@@ -424,7 +424,7 @@ const AudioWS = {
     if (!f) return false;
     const target = A.tool === "transcribe" ? "transcribe" : A.tool === "song" && this.songModel().styleRef ? "song" : A.tool === "song" ? "transcribe" : "speech";
     if (target === "speech") { A.tool = "speech"; A.speech.clip = { pending: true }; }
-    this.takeClip(target, f);
+    void this.takeClip(target, f);
     return { speech: "voice sample", transcribe: "audio to transcribe", song: "style reference" }[target];
   },
 
@@ -511,7 +511,7 @@ const AudioWS = {
     const tb = el("div", { class: "toolbar" });
     const btn = (label, ic, fn, cls = "tb") => el("button", { class: cls, onclick: fn }, icon(ic), el("span", { class: "lbl" }, label));
     if (e.kind === "transcript") {
-      tb.append(...[btn("Copy", "i-copy", () => { navigator.clipboard?.writeText(e.text); toast("Copied"); }, "tb primary"),
+      tb.append(...[btn("Copy", "i-copy", () => copyText(e.text), "tb primary"),
         btn("Speak this", "i-voice", () => { A.tool = "speech"; A.speech.text = e.text; this.render(); }),
         e.sources[0] ? btn("Save as voice", "i-mic", () => this.voiceFromEntry(e)) : null].filter(Boolean));
     } else {
@@ -603,6 +603,6 @@ const AudioWS = {
       A.tool = "speech"; Object.assign(A.speech, { text: p.text || "", language: p.language || "", instruct: p.instruct || "" });
     }
     this.render();
-    if (run) this.submit(); else toast("Settings loaded");
+    if (run) void this.submit(); else toast("Settings loaded");
   },
 };

@@ -39,7 +39,7 @@ function galleryBar(ws, visible, rerender) {
   input.oninput = () => { g.q = input.value; g.smart = null; g.focus = input.selectionStart; rerender(); };
   input.onblur = () => { g.focus = null; };
   if (g.focus != null) setTimeout(() => { input.focus(); input.setSelectionRange(g.focus, g.focus); }, 0);
-  input.onkeydown = (e) => { if (e.key === "Enter" && g.q.trim()) smartSearch(ws, rerender); e.stopPropagation(); };
+  input.onkeydown = (e) => { if (e.key === "Enter" && g.q.trim()) void smartSearch(ws, rerender); e.stopPropagation(); };
   const bar = el("span", { class: "gal-bar" }, input,
     el("button", { class: "gal-btn" + (g.smart && g.smartQ === g.q ? " on" : ""), disabled: !g.q.trim() || g.busy, title: "Search by meaning with the device's embedding model (Enter)", onclick: () => smartSearch(ws, rerender) }, g.busy ? "…" : "✨"),
     el("button", { class: "gal-btn" + (g.fav ? " on" : ""), "aria-pressed": g.fav, title: "Show favorites only", onclick: () => { g.fav = !g.fav; rerender(); } }, "★"),
@@ -182,7 +182,7 @@ async function ocrImage(url, modelId) {
   try {
     const uri = await blobToUri(await (await fetch(url)).blob());
     const job = await api("/api/jobs", { method: "POST", body: JSON.stringify({ kind: "ocr", model: m.id, image: uri, ephemeral: true, label: "Reading text" }) });
-    S.jobs.push(job); OCR_WAIT.set(job.id, true); renderJobsPill(); pollJobs();
+    S.jobs.push(job); OCR_WAIT.set(job.id, true); renderJobsPill(); void pollJobs();
     toast("Reading the text…");
   } catch (e) { toast(e.message, "err"); }
 }
@@ -355,7 +355,7 @@ function textDialog(title, { onClose, models, docName } = {}) {
     const a = el("a", { href: URL.createObjectURL(blob), download: name });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } });
-  const copy = el("button", { class: "btn-sm accent", onclick: () => { navigator.clipboard?.writeText(shown()); toast("Copied"); } });
+  const copy = el("button", { class: "btn-sm accent", onclick: () => copyText(shown()) });
   const close = () => { closed = true; SET.onClose = null; closeModal($("#settingsModal")); onClose?.(); };
   SET.onClose = close;  // Escape and the gear close this dialog through the same path (so a running read halts)
   const card = el("div", { class: "modal-card set-card" },
@@ -379,7 +379,7 @@ function showOcrResult(j) {
   OCR_WAIT.delete(j.id);
   if (OCR_QUIET.delete(j.id) || j.status !== "done") return;
   const models = ocrModels().length > 1 ? el("select", { class: "input", style: "width:auto;padding:4px 8px", title: "Read again with another model",
-    onchange: (e) => { store.set("ocr.model", e.target.value); closeModal($("#settingsModal")); ocrImage(ocrLastUrl, e.target.value); } },
+    onchange: (e) => { store.set("ocr.model", e.target.value); closeModal($("#settingsModal")); void ocrImage(ocrLastUrl, e.target.value); } },
     ocrModels().map((m) => el("option", { value: m.id, selected: m.id === j.model }, shortName(m.id) + (m.status === "running" ? "" : " (not loaded)") + (wifiNote(m) ? " · needs Wi-Fi" : "")))) : null;
   const d = textDialog("Text in this image", { models });
   d.set([{ label: "Image", text: j.entry?.text || "" }]);

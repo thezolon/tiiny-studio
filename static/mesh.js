@@ -33,7 +33,7 @@ async function withTransparency(img) {
     uses and keeps it quick (~1.5 min; 1024 px took ~5 min): the model's closest verified size, else multiples of 64. */
 function cutoutSize(m, w, h) {
   const list = modelSizeList(m), r = w / h, off = (s) => Math.abs(Math.log(s[0] / s[1] / r)) * 100 + Math.abs(Math.max(...s) - 512) / 1e4;
-  if (list) return list.reduce((b, s) => (off(s) < off(b) ? s : b)).join("x");
+  if (list) return list.reduce((b, s) => (off(s) < off(b) ? s : b), list[0]).join("x");
   const k = 512 / Math.max(w, h), r64 = (v) => Math.max(256, Math.round((v * k) / 64) * 64);
   return `${r64(w)}x${r64(h)}`;
 }
@@ -176,7 +176,7 @@ const MeshWS = {
       el("div", { class: "toolbar" },
         el("a", { class: "tb primary", href: url, download: `tiiny-3d-${e.id}.glb` }, icon("i-down"), el("span", { class: "lbl" }, "Download GLB")),
         showInFolderBtn(e.id),
-        e.sources[0] ? el("button", { class: "tb", onclick: () => { setWs("image"); useAsSource("/images/" + e.sources[0]); } }, icon("i-brush"), el("span", { class: "lbl" }, "Edit source")) : null,
+        e.sources[0] ? el("button", { class: "tb", onclick: () => { setWs("image"); useAsSource("/images/" + e.sources[0]).catch((err) => toast(err.message, "err")); } }, icon("i-brush"), el("span", { class: "lbl" }, "Edit source")) : null,
         el("button", { class: "tb", onclick: () => this.reuse(e) }, icon("i-copy"), el("span", { class: "lbl" }, "Reuse")),
         el("button", { class: "tb danger", title: "Delete", "aria-label": "Delete", onclick: () => this.del(e) }, icon("i-trash"))));
     const viewer = document.createElement("model-viewer");
