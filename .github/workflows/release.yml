@@ -76,7 +76,7 @@ jobs:
         include:
           - { name: Windows x64, os: windows-2025, bundles: "nsis,msi" }
           - { name: Windows ARM, os: windows-11-arm, bundles: "nsis,msi" }
-          - { name: macOS Apple Silicon, os: macos-15, bundles: "dmg" }
+          - { name: macOS Apple Silicon, os: macos-26, bundles: "dmg" }   # macos-15 (Apple Silicon) often had no free runner (2026-12-14)
           - { name: macOS Intel, os: macos-15-intel, bundles: "dmg" }
           - { name: Linux x64, os: ubuntu-22.04, bundles: "deb,rpm,appimage" }       # older glibc = runs on more distros
           - { name: Linux ARM, os: ubuntu-22.04-arm, bundles: "deb,rpm,appimage" }
@@ -186,6 +186,13 @@ jobs:
           codesign --verify --deep --strict "$app"
           sig=$(codesign -dv "$app" 2>&1); echo "$sig"   # captured first: grep -q stopping early broke a pipe
           grep -q "Signature=adhoc" <<<"$sig"
+          # a newer build machine must not raise the macOS version the app needs: the binary's minimum stays at macOS 11
+          # (Rust's floor for Apple Silicon; lower for Intel)
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
+          echo "Info.plist LSMinimumSystemVersion: $(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist" 2>&1)"
+          minos=$(otool -l "$exe" | awk '/LC_BUILD_VERSION/ { f = 1 } f && $1 == "minos" { print $2; exit }')
+          echo "binary minimum macOS: $minos"
+          [ -n "$minos" ] && [ "${minos%%.*}" -le 11 ]
       - name: Collect the installers
         shell: bash
         run: |
@@ -284,7 +291,7 @@ jobs:
         run: |
           # one artifact per desktop-app leg of the matrix in the apps job (keep the two lists in step); a leg that failed uploaded none
           missing=()
-          for pair in "windows-2025:Windows x64" "windows-11-arm:Windows ARM" "macos-15:macOS Apple Silicon" "macos-15-intel:macOS Intel" "ubuntu-22.04:Linux x64" "ubuntu-22.04-arm:Linux ARM"; do
+          for pair in "windows-2025:Windows x64" "windows-11-arm:Windows ARM" "macos-26:macOS Apple Silicon" "macos-15-intel:macOS Intel" "ubuntu-22.04:Linux x64" "ubuntu-22.04-arm:Linux ARM"; do
             dir="dist/parts/app-${pair%%:*}"
             if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then mv "$dir"/* dist/; else missing+=("${pair#*:} installers"); fi
           done
