@@ -4,10 +4,10 @@ const ASPECTS = [
   { id: "16:9", w: 16, h: 9 }, { id: "9:16", w: 9, h: 16 }, { id: "src", w: 0, h: 0, label: "Source" },
 ];
 const CREATE_CHIPS = ["cinematic lighting", "35mm photo", "watercolor", "isometric 3D", "studio product shot", "golden hour"];
-// Style presets (requested on the Tiiny Discord): each adds its words to the prompt, so the saved prompt repeats the look
+// Style presets: the words land in the prompt, so Reuse and Vary keep the look
 const STYLE_PRESETS = [
   ["Retro", "retro 1970s style, faded film colors, film grain"],
-  ["Water Color", "watercolor painting, soft washes, visible paper texture"],
+  ["Watercolor", "watercolor painting, soft washes, visible paper texture"],
   ["Anime", "anime style, clean line art, cel shading"],
   ["Noir", "film noir, black and white, hard shadows, high contrast"],
   ["Goth", "gothic style, dark moody palette, ornate details"],
@@ -230,7 +230,7 @@ function renderComposer() {
 
   // chips
   $("#styles").hidden = edit;
-  $("#styles").replaceChildren(...(edit ? [] : STYLE_PRESETS.map(([name, words]) => el("button", { class: "chip", title: words, "aria-label": `${name} style: adds "${words}"`, onclick: () => insertChip(words, false) }, name))));
+  $("#styles").replaceChildren(...STYLE_PRESETS.map(([name, words]) => el("button", { class: "chip", title: words, onclick: () => insertChip(words, false) }, name)));
   $("#chips").replaceChildren(...(edit ? EDIT_CHIPS : CREATE_CHIPS).map((c) => el("button", { class: "chip", onclick: () => insertChip(c, edit) }, edit ? c.trim().replace(/ (the|to)$/, " …").replace(/ $/, " …") : "+ " + c)));
 
   // model-specific features
@@ -307,7 +307,8 @@ function renderComposer() {
 function insertChip(c, edit) {
   const p = $("#prompt");
   if (edit) { p.value = c; p.focus(); p.setSelectionRange(c.length, c.length); }
-  else { p.value = p.value.trim() ? p.value.trim().replace(/[,.]?$/, ", ") + c : c; p.focus(); }
+  else if (!p.value.includes(c)) { p.value = p.value.trim() ? p.value.trim().replace(/[,.]?$/, ", ") + c : c; p.focus(); }
+  else p.focus();
   autoGrow(); renderComposer();
 }
 

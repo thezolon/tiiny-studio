@@ -41,6 +41,7 @@
 .input + .chips { margin-top: 8px; }
 select.input { appearance: auto; padding: 8px 10px; }
 .chips.sub { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.chips[hidden] { display: none; }
 .chip.fam[aria-pressed="true"] { color: var(--text); border-color: var(--line-2); background: var(--panel-2); }
 
 /* voices */
