@@ -214,6 +214,8 @@ jobs:
   docker:
     name: Docker image (amd64 + arm64)
     needs: check
+    outputs:
+      attested: ${{ steps.attest.outcome }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -270,16 +272,17 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.licenses=Apache-2.0
-      # a signed record that this image was built by this workflow from this commit, stored with the image
-      # (check: gh attestation verify oci://ghcr.io/OWNER/tiiny-studio:VERSION --repo OWNER/tiiny-studio)
+      # a signed record that this image was built by this workflow from this commit
+      # (check: gh attestation verify oci://ghcr.io/OWNER/tiiny-studio:VERSION --repo OWNER/tiiny-studio).
+      # The image is already pushed here, so a failure is reported in the release notes instead of failing the job.
       - name: Attest the image
+        id: attest
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
         with:
           subject-name: ${{ steps.meta.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-          create-storage-record: false   # storage records are for organisation-owned repositories only
 
   release:
     name: GitHub release
@@ -308,6 +311,7 @@ jobs:
         shell: bash
         env:
           DOCKER_RESULT: ${{ needs.docker.result }}
+          DOCKER_ATTESTED: ${{ needs.docker.outputs.attested }}
         run: |
           # one artifact per desktop-app leg of the matrix in the apps job (keep the two lists in step); a leg that failed uploaded none
           missing=()
@@ -317,6 +321,7 @@ jobs:
           done
           rm -rf dist/parts
           [ "$DOCKER_RESULT" = success ] || missing+=("the Docker image (job $DOCKER_RESULT; :latest stays on the previous version)")
+          [ "$DOCKER_RESULT" != success ] || [ "$DOCKER_ATTESTED" = success ] || missing+=("the Docker image's attestation (the image itself is published)")
           (cd dist && find . -maxdepth 1 -type f ! -name '*.sha256' ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS.txt)
           v=$(cat VERSION)
           awk -v v="## $v" '$0 ~ "^## " { on = index($0, v) == 1 } on' CHANGELOG.md > notes.md
@@ -329,7 +334,8 @@ jobs:
           printf '\n---\n\nShowcase and discussion: [Tiiny Studio on TiinyVerse](https://tiinyverse.com/posts/5abfe45c-3cf0-4f53-88ab-b397741702c3) · [Tiiny Discord](https://discord.com/invite/R5CHUuXy4A) (#project-showcase → Tiiny Studio)\n' >> notes.md
           printf '\nKnown Tiiny-side issues and how the studio works around them: [Known device issues](https://github.com/%s#known-device-issues)\n' "$GITHUB_REPOSITORY" >> notes.md
       # a signed record that each file was built by this workflow from this commit
-      # (check: gh attestation verify FILE --repo OWNER/tiiny-studio)
+      # (check: gh attestation verify FILE --repo OWNER/tiiny-studio). If it fails (e.g. Sigstore is down), nothing is
+      # published: re-run the failed jobs once it's back.
       - name: Attest the release files
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
         with:

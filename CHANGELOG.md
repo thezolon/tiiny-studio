@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Added**
+- **Checkable downloads:** every file attached to a release, and the Docker image, now comes with a signed record
+  (a GitHub build attestation) that this repository's release workflow built it from this repository's code. The README
+  shows how to check one with `gh attestation verify`. (Code signing for the Windows installers is still to come.)
+
 **Fixed**
 - **Desktop app (Windows):** links that open in a new window did nothing, such as "Open the release page" in the update
   notice, links in chat answers and the credit link in Settings. They open in your web browser again.
