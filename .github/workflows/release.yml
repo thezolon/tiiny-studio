@@ -186,14 +186,17 @@ jobs:
           codesign --verify --deep --strict "$app"
           sig=$(codesign -dv "$app" 2>&1); echo "$sig"   # captured first: grep -q stopping early broke a pipe
           grep -q "Signature=adhoc" <<<"$sig"
-          # a newer build machine must not raise the macOS version the app needs: the binary's minimum stays at macOS 11
-          # (Rust's floor for Apple Silicon; lower for Intel)
+          # a newer build machine must not raise the macOS version the app needs: the binary's minimum stays at 11 on
+          # Apple Silicon (Rust's floor there) and at 10.x on Intel
           exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
           echo "Info.plist LSMinimumSystemVersion: $(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist" 2>&1)"
-          # Apple Silicon binaries record it in LC_BUILD_VERSION (minos), Intel ones in LC_VERSION_MIN_MACOSX (version)
-          minos=$(otool -l "$exe" | awk '/LC_BUILD_VERSION/ { b = 1 } /LC_VERSION_MIN_MACOSX/ { m = 1 } (b && $1 == "minos") || (m && $1 == "version") { print $2; exit }')
-          echo "binary minimum macOS: $minos"
-          [ -n "$minos" ] && [ "${minos%%.*}" -le 11 ]
+          # Apple Silicon binaries record it in LC_BUILD_VERSION (minos), Intel ones in LC_VERSION_MIN_MACOSX (version);
+          # otool's output is captured first (awk stopping early would break the pipe, as with codesign above)
+          lc=$(otool -l "$exe")
+          minos=$(awk '/LC_BUILD_VERSION/ { b = 1 } /LC_VERSION_MIN_MACOSX/ { m = 1 } (b && $1 == "minos") || (m && $1 == "version") { print $2; exit }' <<<"$lc")
+          limit=11; [ "$RUNNER_ARCH" = X64 ] && limit=10
+          echo "binary minimum macOS: $minos (limit $limit)"
+          [ -n "$minos" ] && [ "${minos%%.*}" -le "$limit" ]
       - name: Collect the installers
         shell: bash
         run: |
