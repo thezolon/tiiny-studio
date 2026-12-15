@@ -38,6 +38,10 @@ jobs:
           - { name: macOS Intel, os: macos-15-intel }   # shipped in the releases, so tested too
           - { name: Linux, os: ubuntu-22.04 }
           - { name: Linux ARM, os: ubuntu-22.04-arm }
+        # Apple Silicon runners are scarce (jobs often got none within 15 min): pull requests test on the Intel Mac,
+        # main (after each merge) and manual runs on both
+        exclude:
+          - os: ${{ github.event_name == 'pull_request' && 'macos-26' || 'none' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
