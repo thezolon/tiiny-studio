@@ -358,5 +358,7 @@ fn big_xlsx_sheet_is_clamped_and_read_quickly() {
     );
     assert_eq!(t.lines().count(), MAX_ROWS + 1);
     assert!(t.starts_with("1\trow 1\n2\trow 2\n"));
-    assert!(took < Duration::from_secs(30), "{took:?}");
+    // ~10 s on a fast laptop, 33-36 s on CI's macOS Intel runners (debug build); the limit is there to catch a reader
+    // that becomes many times slower, not a slow runner
+    assert!(took < Duration::from_secs(60), "{took:?}");
 }
