@@ -76,7 +76,7 @@ jobs:
         include:
           - { name: Windows x64, os: windows-2025, bundles: "nsis,msi" }
           - { name: Windows ARM, os: windows-11-arm, bundles: "nsis,msi" }
-          - { name: macOS Apple Silicon, os: macos-15, bundles: "dmg" }
+          - { name: macOS Apple Silicon, os: macos-26, bundles: "dmg" }   # macos-15 (Apple Silicon) often had no free runner (2026-12-14)
           - { name: macOS Intel, os: macos-15-intel, bundles: "dmg" }
           - { name: Linux x64, os: ubuntu-22.04, bundles: "deb,rpm,appimage" }       # older glibc = runs on more distros
           - { name: Linux ARM, os: ubuntu-22.04-arm, bundles: "deb,rpm,appimage" }
@@ -186,6 +186,17 @@ jobs:
           codesign --verify --deep --strict "$app"
           sig=$(codesign -dv "$app" 2>&1); echo "$sig"   # captured first: grep -q stopping early broke a pipe
           grep -q "Signature=adhoc" <<<"$sig"
+          # a newer build machine must not raise the macOS version the app needs: the binary's minimum stays at 11 on
+          # Apple Silicon (Rust's floor there) and at 10.x on Intel
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
+          echo "Info.plist LSMinimumSystemVersion: $(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist" 2>&1)"
+          # Apple Silicon binaries record it in LC_BUILD_VERSION (minos), Intel ones in LC_VERSION_MIN_MACOSX (version);
+          # otool's output is captured first (awk stopping early would break the pipe, as with codesign above)
+          lc=$(otool -l "$exe")
+          minos=$(awk '/LC_BUILD_VERSION/ { b = 1 } /LC_VERSION_MIN_MACOSX/ { m = 1 } (b && $1 == "minos") || (m && $1 == "version") { print $2; exit }' <<<"$lc")
+          limit=11; [ "$RUNNER_ARCH" = X64 ] && limit=10
+          echo "binary minimum macOS: $minos (limit $limit)"
+          [ -n "$minos" ] && [ "${minos%%.*}" -le "$limit" ]
       - name: Collect the installers
         shell: bash
         run: |
@@ -284,7 +295,7 @@ jobs:
         run: |
           # one artifact per desktop-app leg of the matrix in the apps job (keep the two lists in step); a leg that failed uploaded none
           missing=()
-          for pair in "windows-2025:Windows x64" "windows-11-arm:Windows ARM" "macos-15:macOS Apple Silicon" "macos-15-intel:macOS Intel" "ubuntu-22.04:Linux x64" "ubuntu-22.04-arm:Linux ARM"; do
+          for pair in "windows-2025:Windows x64" "windows-11-arm:Windows ARM" "macos-26:macOS Apple Silicon" "macos-15-intel:macOS Intel" "ubuntu-22.04:Linux x64" "ubuntu-22.04-arm:Linux ARM"; do
             dir="dist/parts/app-${pair%%:*}"
             if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then mv "$dir"/* dist/; else missing+=("${pair#*:} installers"); fi
           done
