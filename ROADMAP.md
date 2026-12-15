@@ -116,8 +116,8 @@ Ideas and requests are welcome as [feature requests](https://github.com/thezolon
   Intel), Linux (x64 and ARM) and Windows ARM apps and the arm64 Docker image are built by CI, which checks that
   the server inside starts and serves the page, but none has been installed and used with a Tiiny yet (one user
   reports the Linux AppImage starts and runs).
-- **Over USB, GLM-OCR isn't available and songs come as one mix** (no separate tracks): the USB connection blocks
-  the models' own ports, which both need. Over Wi-Fi/LAN both work (live-tested 2026-10-27).
+- **Over USB, songs come as one mix** (no separate tracks): the USB connection blocks the models' own ports, which
+  this needs. Over Wi-Fi/LAN it works (live-tested 2026-10-27). GLM-OCR works over USB from TiinyOS 0.1.60.
 - **Power off needs TiinyOS 0.1.37 or later** (on 0.1.36 the Tiiny answers but stays on). Update TiinyOS, or use
   the TiinyOS app or the power button.
 - **Docker and USB:** if the Tiiny's USB address is `172.17.x.x`, Docker can't reach it (use the desktop app or

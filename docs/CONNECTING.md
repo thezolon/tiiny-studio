@@ -45,7 +45,7 @@ Three limits apply over USB:
    gateway's preview route: shorter lengths are the *opening* of a full arrangement (they can end
    mid-phrase), 4:00 or more renders a complete song (~15 min), and "Separate tracks" returns only the
    mix. Over Wi-Fi every length is a complete song and separate tracks work.
-   GLM-OCR doesn't work over the cable either (the gateway can't route it); PP-OCRv6 does.
+   Up to TiinyOS 0.1.39, GLM-OCR doesn't work over the cable either (the gateway can't route it); PP-OCRv6 does.
 2. **Docker may not reach it** on Windows or macOS. The USB address is somewhere in
    `172.16.x.x`–`172.31.x.x` (picked from the device's serial). If yours is `172.17.x.x`, that's also
    Docker's default internal network, so traffic from containers never reaches the cable (the studio

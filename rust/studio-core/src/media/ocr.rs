@@ -1,5 +1,6 @@
-//! Text from an image via the gateway's /v1/ocr (Tiiny SDK docs), with GLM-OCR reached on its own port
-//! (media.py run_ocr). Sent as a throwaway job by the UI.
+//! Text from an image via the gateway's /v1/ocr (Tiiny SDK docs). GLM-OCR only reads through chat: since TiinyOS 0.1.60
+//! the gateway's /v1/chat/completions takes it (every link); up to 0.1.39 only its own port did (Wi-Fi/LAN).
+//! Sent as a throwaway job by the UI.
 
 use serde_json::{json, Value};
 
@@ -29,22 +30,34 @@ pub async fn run(ctx: Ctx) -> JobResult {
         true,
     )
     .await?;
-    if code != 200 && err(&res).to_lowercase().contains("endpoint not found") {
-        // GLM-OCR only serves OpenAI-style chat on its own port; the gateway's /v1/ocr has no route for it and
-        // its chat route refuses it ("does not support chat", TiinyOS 0.1.35). Reach it directly when possible.
-        let host = cur.host();
-        let port = inst.get("port").and_then(Value::as_u64);
-        if !port_open(&host, port).await {
-            return Err(JobError(format!("{} only works over Wi-Fi/LAN (the gateway can't route it). Use PP-OCRv6 on this connection.", short(&model))));
-        }
-        let base = format!("http://{host}:{}", port.unwrap_or(0));
-        let (_, info) = http(&ctx, "GET", &format!("{base}/v1/models"), None, 10, false).await?;
-        let name = info
-            .pointer("/data/0/id")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(short(&model))
-            .to_string();
+    let why = if code == 200 {
+        String::new()
+    } else {
+        err(&res).to_lowercase()
+    };
+    // 0.1.60+: "does not support /v1/ocr. Use /v1/chat/completions with an image."; 0.1.39: "endpoint not found"
+    let via_gateway = why.contains("does not support /v1/ocr");
+    if via_gateway || why.contains("endpoint not found") {
+        let (base, name) = if via_gateway {
+            (cur.url.clone(), model.clone())
+        } else {
+            // up to 0.1.39 the gateway's chat route refused it too ("does not support chat"): its own port, if reachable
+            let host = cur.host();
+            let port = inst.get("port").and_then(Value::as_u64);
+            if !port_open(&host, port).await {
+                return Err(JobError(format!("{} only works over Wi-Fi/LAN (the gateway can't route it). Use PP-OCRv6 on this connection.", short(&model))));
+            }
+            let base = format!("http://{host}:{}", port.unwrap_or(0));
+            let (_, info) =
+                http(&ctx, "GET", &format!("{base}/v1/models"), None, 10, false).await?;
+            let name = info
+                .pointer("/data/0/id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(short(&model))
+                .to_string();
+            (base, name)
+        };
         let body = json!({"model": name, "temperature": 0, "max_tokens": 4096, "messages": [{"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": image}}, {"type": "text", "text": "Text Recognition:"}]}]});
         let (code, chat) = http(
@@ -53,7 +66,7 @@ pub async fn run(ctx: Ctx) -> JobResult {
             &format!("{base}/v1/chat/completions"),
             Some(body),
             300,
-            false,
+            via_gateway,
         )
         .await?;
         let content = chat

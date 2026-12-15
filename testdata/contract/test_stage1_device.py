@@ -18,7 +18,7 @@ CATALOG = [("Qwen/Qwen3-4B-Instruct", "running"), ("Fake/Always-Thinks", "stoppe
            ("Qwen/Qwen-Image-2.1", "stopped"), ("Qwen/Qwen3-TTS-Base", "stopped"), ("Fake/CustomVoice", "stopped"), ("Fake/VoiceDesign", "stopped"),
            ("Fake/Broken-TTS", "stopped"), ("Fake/Whisper-ASR", "stopped"), ("Fake/Foundation-1", "stopped"), ("Fake/SongGeneration-v2", "stopped"),
            ("ACE-Step/AceStep-Fake", "stopped"), ("Fake/YuE2", "stopped"), ("Tencent/Hunyuan3D-2.1", "stopped"), ("microsoft/TRELLIS.2-4B", "stopped"),
-           ("lightx2v/MiniMax-H3-Turbo", "stopped"), ("Fake/PP-OCRv6", "stopped"), ("Qwen/Qwen3-Embedding-0.6B", "stopped")]
+           ("lightx2v/MiniMax-H3-Turbo", "stopped"), ("Fake/PP-OCRv6", "stopped"), ("Fake/GLM-OCR", "stopped"), ("Qwen/Qwen3-Embedding-0.6B", "stopped")]
 THINKING = {"supported": True, "toggleable": True, "enabled_by_default": True, "levels": [], "default_level": None}
 
 

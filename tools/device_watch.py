@@ -48,9 +48,6 @@ WATCH = [
     ("auto", "PP-DocLayoutV3 has no gateway route", layout_route,
      "Text mode leaves layout models out (layoutOnly() in static/shared.js). Its reading order was wrong too: test "
      "that before using it."),
-    ("manual", "GLM-OCR isn't reachable through the gateway",
-     "Load GLM-OCR; read a picture with it over the USB link in the studio (Text mode). Still broken if it fails.",
-     "OCR uses GLM-OCR's own port (Wi-Fi/LAN only); PP-OCRv6 works on every link."),
     ("manual", "3D background stage fails (BriefNet missing)",
      "Load Hunyuan3D or TRELLIS.2; GET /v1/3d/capabilities and run the background stage on a photo.",
      "The studio cuts the subject out with Qwen-Image first and doesn't offer the stage (static/mesh.js)."),
