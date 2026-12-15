@@ -1,17 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.7.4 (2026-12-16)
+
+A security and quality release: the studio now passes SonarQube Cloud with A ratings for security, reliability and
+maintainability, its dependencies are checked on every change, and every download can be checked against the build
+that made it. Plus image style presets, GLM-OCR working again on current TiinyOS, and a few fixes. Tested on TiinyOS
+0.1.62 over USB and Wi-Fi. Recommended for everyone, including the Tiiny Agent Store's Docker build.
 
 **Added**
+- **Image style presets:** Retro, Watercolor, Anime, Noir, Goth, Comic and Caricature in the Image tab (Create). Each
+  adds its words to the prompt, so it works with every image model and Reuse and Vary keep the look (requested on the
+  Tiiny Discord, #174).
 - **Checkable downloads:** every file attached to a release, and the Docker image, now comes with a signed record
   (a GitHub build attestation) that this repository's release workflow built it from this repository's code. The README
   shows how to check one with `gh attestation verify`. (Code signing for the Windows installers is still to come.)
+- **Using the studio away from home:** a new section in `docs/CONNECTING.md`: use a VPN into your home network, never
+  forward the Tiiny's port (requested on the Tiiny Discord, #175).
 
 **Fixed**
 - **GLM-OCR on TiinyOS 0.1.60 and later:** reading text with it failed on every connection. It reads again, now over
   the USB cable too.
 - **Desktop app (Windows):** links that open in a new window did nothing, such as "Open the release page" in the update
-  notice, links in chat answers and the credit link in Settings. They open in your web browser again.
+  notice, links in chat answers and the credit link in Settings. They open in your web browser again (#159).
+- **Copy** says "Copied" only when copying worked. Opened from another PC over plain HTTP (e.g. the Docker studio on
+  your network), browsers offer no clipboard: the studio now says to use the desktop app, localhost or HTTPS, instead
+  of claiming it copied.
+- **Vary (V)** says "Queued a variation" only once it's queued, and shows the error otherwise; **Edit this (E)** and
+  3D's **Edit source** show their errors too.
+- **Models panel:** song model cards no longer claim "Up to 4:30" (the length depends on the model; ACE-Step goes to
+  8 minutes), and YuE2's card says "With vocals" (it doesn't make instrumentals).
+- **Big results:** the server writes large videos and 3D models without holding up other requests.
+
+**Security**
+- **Dependencies:** `serde_json` 1.0.157 fixes a stack overflow when parsing deeply nested JSON from a request or the
+  device (RUSTSEC-2026-0650); `url` 2.5.9 and `cookie` 0.18.4 fix smaller advisories; `zip` 9 replaces 2.6 (its
+  advisories concern extracting archives to disk, which the studio doesn't do, but 2.x has no fix); `chrono`
+  (unmaintained) is replaced by `jiff`.
+- **Model icons:** the icon address encodes the model id strictly, so an odd id can't point the request elsewhere.
+- **Builds:** the release build installs its Tauri tooling from a pinned lockfile with integrity hashes and without
+  install scripts; CI installs only prebuilt Python packages.
+- **Checks on every change:** `cargo-deny` (known vulnerabilities, licences, sources), Dependabot, GitHub CodeQL and
+  SonarQube Cloud (public results: <https://sonarqube.us/project/overview?id=thezolon_tiiny-studio>).
+
+**Updated**
+- Tauri CLI 2.13.0, and dependency updates from Dependabot (`roxmltree`, `fancy-regex`, `base64`, `windows-sys` and nine
+  minor ones). Document reading is unchanged: all 80 test documents read identically.
+- The Apple Silicon macOS app is built on macOS 26 (it still runs on macOS 11 and later; the release checks this).
 
 ## 0.7.3 (2026-11-30)
 
