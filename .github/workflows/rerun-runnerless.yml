@@ -1,0 +1,47 @@
+# When a Rust run fails only because GitHub never gave a job a machine (the job ran 0 steps, as Apple Silicon Mac jobs
+# often did after waiting 15 minutes), re-run those jobs, at most twice. A run in which any failed job ran a step is a
+# real failure and is left alone, and so is a run that a newer run of the same branch replaced. Release runs are not
+# re-run here: re-running one publishes, so that stays a person's decision. Reads only job lists; checks out no code.
+name: Re-run jobs that got no runner
+
+on:
+  workflow_run:
+    workflows: [Rust]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Re-run the failed jobs if none of them ran a step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          # a newer run of the same branch replaces this one (re-running the old one would cancel it on pull requests)
+          latest=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$latest" != "$RUN_ID" ]; then
+            echo "A newer run ($latest) exists for this branch: nothing to re-run."
+            exit 0
+          fi
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          failed=$(jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")]' <<<"$jobs")
+          total=$(jq 'length' <<<"$failed")
+          runnerless=$(jq '[.[] | select((.steps | length) == 0)] | length' <<<"$failed")
+          jq -r '.[] | "failed job: \(.name) (\(.conclusion), \(.steps | length) steps)"' <<<"$failed"
+          if [ "$total" -gt 0 ] && [ "$total" -eq "$runnerless" ]; then
+            echo "Every failed job ran 0 steps (no runner): re-running them (attempt $ATTEMPT of at most 3)."
+            gh run rerun "$RUN_ID" --repo "$REPO" --failed
+          else
+            echo "$runnerless of $total failed jobs got no runner; a job that ran is a real failure, so nothing is re-run."
+          fi
