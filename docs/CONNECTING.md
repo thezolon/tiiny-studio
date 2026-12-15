@@ -65,6 +65,22 @@ checks every 20 seconds and uses the first device in the list that answers, so m
 Wi-Fi to your phone's hotspot needs no changes. The top bar shows which one is in use, and a
 message appears when it switches.
 
+## Away from home (the Tiiny stays at home)
+
+Use a VPN into your home network, for example Tailscale or WireGuard on your router or on a computer at home that can
+route to the Tiiny. Once you're connected to it, add the Tiiny's home address as another device (above): with
+*Switch automatically* on, the studio uses whichever address answers, at home or away.
+
+**Don't forward the Tiiny's port on your router.** Its API is plain HTTP, so the API key would cross the internet
+unencrypted, and anyone who finds the port could reach your Tiiny.
+
+Two things to keep in mind:
+- The Tiiny's API answers `502` after a restart until TiinyOS has connected once (see Troubleshooting), so keep a
+  computer at home running TiinyOS, with *Auto Start* on.
+- Prefer the studio in Docker at home? Set `STUDIO_PASSWORD` and `STUDIO_BIND=0.0.0.0` (see the README) and open it
+  over the VPN in a browser. Don't forward its port either. It answers at IP addresses, one-word names and Tailscale
+  (`.ts.net`) names; list any other name in `STUDIO_HOSTS`.
+
 ## Troubleshooting
 
 **Keep TiinyOS open.** After the Tiiny powers on, its API answers `502 Bad Gateway` until the TiinyOS
