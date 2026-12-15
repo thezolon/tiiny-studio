@@ -214,11 +214,15 @@ jobs:
   docker:
     name: Docker image (amd64 + arm64)
     needs: check
+    outputs:
+      attested: ${{ steps.attest.outcome }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
       contents: read
       packages: write   # push the image
+      id-token: write   # sign the image's attestation (Sigstore)
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
@@ -233,6 +237,7 @@ jobs:
             v="${GITHUB_REF_NAME#v}"; latest=
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
           { echo "tags<<EOF"; echo "$image:$v"; if [ -n "$latest" ]; then echo "$image:latest"; fi; echo "EOF"; } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
@@ -253,7 +258,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         env:
           DOCKER_BUILD_RECORD_UPLOAD: "false"
         with:
@@ -266,6 +272,17 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.licenses=Apache-2.0
+      # a signed record that this image was built by this workflow from this commit
+      # (check: gh attestation verify oci://ghcr.io/OWNER/tiiny-studio:VERSION --repo OWNER/tiiny-studio).
+      # The image is already pushed here, so a failure is reported in the release notes instead of failing the job.
+      - name: Attest the image
+        id: attest
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
 
   release:
     name: GitHub release
@@ -277,6 +294,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write   # create the release
+      id-token: write   # sign the files' attestation (Sigstore)
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
@@ -292,6 +311,7 @@ jobs:
         shell: bash
         env:
           DOCKER_RESULT: ${{ needs.docker.result }}
+          DOCKER_ATTESTED: ${{ needs.docker.outputs.attested }}
         run: |
           # one artifact per desktop-app leg of the matrix in the apps job (keep the two lists in step); a leg that failed uploaded none
           missing=()
@@ -301,6 +321,7 @@ jobs:
           done
           rm -rf dist/parts
           [ "$DOCKER_RESULT" = success ] || missing+=("the Docker image (job $DOCKER_RESULT; :latest stays on the previous version)")
+          [ "$DOCKER_RESULT" != success ] || [ "$DOCKER_ATTESTED" = success ] || missing+=("the Docker image's attestation (the image itself is published)")
           (cd dist && find . -maxdepth 1 -type f ! -name '*.sha256' ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS.txt)
           v=$(cat VERSION)
           awk -v v="## $v" '$0 ~ "^## " { on = index($0, v) == 1 } on' CHANGELOG.md > notes.md
@@ -312,6 +333,13 @@ jobs:
           fi
           printf '\n---\n\nShowcase and discussion: [Tiiny Studio on TiinyVerse](https://tiinyverse.com/posts/5abfe45c-3cf0-4f53-88ab-b397741702c3) · [Tiiny Discord](https://discord.com/invite/R5CHUuXy4A) (#project-showcase → Tiiny Studio)\n' >> notes.md
           printf '\nKnown Tiiny-side issues and how the studio works around them: [Known device issues](https://github.com/%s#known-device-issues)\n' "$GITHUB_REPOSITORY" >> notes.md
+      # a signed record that each file was built by this workflow from this commit
+      # (check: gh attestation verify FILE --repo OWNER/tiiny-studio). If it fails (e.g. Sigstore is down), nothing is
+      # published: re-run the failed jobs once it's back.
+      - name: Attest the release files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
           name: Tiiny Studio ${{ github.ref_name }}
