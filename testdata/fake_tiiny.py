@@ -6,7 +6,7 @@ POST /__flags {..} switches on test behaviour until the next reset: "fail" {path
 "html" [paths] (answer 200 with a web page instead of JSON, like a login portal or proxy in the way),
 "closed_port", "no_music_gateway", "speech_text", "task_polls" N, "task_hold", "fail_stage" name, "rich_texture", "song_tracks",
 "disk_free_gb" N (free storage in /api/v1/sys/storage; plenty by default), "no_disk" (sys/storage without its keys),
-"old_os" (TiinyOS before 0.1.60: no /upgrade/api/v2, power off at /api/v1/sys/shutdown/), "allowed_actions" [..] (what
+"old_os" (TiinyOS before 0.1.60: no /upgrade/api/v2, power off at /api/v1/sys/shutdown/, GLM-OCR only on its own port), "allowed_actions" [..] (what
 GET /upgrade/api/v2/device lists; power off needs "shutdown"),
 "no_language_hint" (speech-to-text refuses a language other than "auto", like Parakeet on 0.1.60),
 "locked" (every request answers nginx's 502 page, like a Tiiny after a restart until TiinyOS unlocks it).
@@ -192,6 +192,7 @@ CATALOG = [
     model("microsoft/TRELLIS.2-4B", "TRELLIS.2", "Image-to-3D", 6, [], "image", "3d"),
     model(VIDEO, "MiniMax-H3-Turbo", "Text-to-Video", 49, [], "text,image", "video"),
     model("Fake/PP-OCRv6", "PP-OCRv6", "OCR", 5, [], "image", "text"),
+    model("Fake/GLM-OCR", "GLM-OCR", "OCR", 8, [], "image", "text"),
     model("Qwen/Qwen3-Embedding-0.6B", "Qwen3 Embedding", "Embedding", 1),
 ]
 # in the Model Store but not installed when the fake starts
@@ -395,8 +396,11 @@ class Handler(BaseHTTPRequestHandler):
         # a voice model's own port (no key): only while a voice model is loaded, so the gateway still refuses keyless calls
         voices = [m for m in self.st.running if ALL_MODELS.get(m, {}).get("type") == "Text-to-Speech"]
         tts_port = path in ("/v1/models", "/v1/audio/speech") and not self.headers.get("Authorization") and bool(voices)
-        self.own_port = False
-        open_paths = open_paths or tts_port
+        # GLM-OCR's own port (no key) up to 0.1.39
+        ocr_port = path in ("/v1/models", "/v1/chat/completions") and not self.headers.get("Authorization") \
+            and "Fake/GLM-OCR" in self.st.running and bool(self.st.flags.get("old_os"))
+        self.own_port, self.ocr_port = False, ocr_port
+        open_paths = open_paths or tts_port or ocr_port
         flags = self.st.flags
         if flags.get("locked"):  # after a power cycle, until TiinyOS unlocks it: the web server answers, nothing behind it
             return self.send_bytes(502, b"<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>", "text/html")
@@ -584,7 +588,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": mid, "object": "model", "aliases": ["default"] if mid == CHAT_MODEL else [], "supports_vision": False,
                  "supports_chat": mid == CHAT_MODEL, "context_window": 32768,
                  # an object since the 2026-10 TiinyOS update (was a bool)
-                 "thinking": ALL_MODELS[mid]["thinking"]} for mid in list(st.running)]})
+                 "thinking": ALL_MODELS[mid]["thinking"]} for mid in (["Fake/GLM-OCR"] if self.ocr_port else list(st.running))]})
         elif method == "GET" and p == "/api/tags":
             self.send_json(200, {"models": [{"name": m["id"]} for m in CATALOG]})
         elif method == "GET" and p == "/v1/capabilities":
@@ -674,6 +678,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(500, {"error": {"message": "Transcription failed: received 1000 (OK); then sent 1000 (OK)", "type": "model_error"}})
             else:
                 self.send_json(200, {"text": "fake transcript"})
+        elif method == "POST" and p == "/v1/ocr" and "GLM-OCR" in (self.query.get("model") or [""])[0]:
+            # GLM-OCR only reads through chat: 0.1.60's gateway says so; 0.1.39's had no route for it
+            if st.flags.get("old_os"):
+                self.err(404, "endpoint not found")
+            else:
+                self.send_json(400, {"error": {"message": "Model 'Fake/GLM-OCR' does not support /v1/ocr. Use /v1/chat/completions with an image.",
+                                               "type": "invalid_request_error", "code": 400}})
         elif method == "POST" and p == "/v1/ocr":
             self.send_json(200, {"data": [{"text": "FAKE OCR", "lines": [{"text": "FAKE OCR", "score": 0.99}]}]})
         elif method == "POST" and p == "/v1/embeddings":
@@ -730,6 +741,8 @@ class Handler(BaseHTTPRequestHandler):
         if not b.get("stream"):
             # chat_reply: a fixed answer, e.g. Qwen-Image-2.1-PE-I2I's JSON object for an edit request
             msg, finish = {"role": "assistant", "content": self.st.flags.get("chat_reply") or "Fake reply."}, "stop"
+            if b.get("model") == "Fake/GLM-OCR":
+                msg = {"role": "assistant", "content": "FAKE GLM OCR\n\nsecond line"}
             if b.get("model") == "Fake/Quiet-Thinker" and (b.get("chat_template_kwargs") or {}).get("enable_thinking", True) is not False:
                 msg, finish = {"role": "assistant", "content": "", "reasoning_content": "First I consider the subject..."}, "length"
             return self.send_json(200, {"id": "chatcmpl-fake", "object": "chat.completion", "created": int(time.time()), "model": b.get("model"),

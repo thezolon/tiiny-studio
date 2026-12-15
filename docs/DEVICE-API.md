@@ -128,7 +128,7 @@ The **device handles one request at a time**; parallel requests to different mod
 | POST | `/v1/image/generate/stream` | image generation with progress | **app** |
 | POST | `/v1/audio/speech` | voice clone: `model, input, ref_audio` (base64 WAV), `ref_text` (both required), `language, instruct, response_format wav\|pcm\|mp3`. The Base model only clones | **tested** |
 | POST | `/v1/audio/transcriptions` | multipart `model, file, language`; json/text only. Resample 48 kHz stereo to 16 kHz mono first | **tested** |
-| POST | `/v1/ocr?model=<id>` | `{"input": data URI, "response_format": "json"}` → `data[0].text` + lines. PP-OCRv6 works; GLM-OCR isn't routed (still on 0.1.39: `/v1/ocr?model=zai-org/GLM-OCR` answers 404 "Endpoint not found", gateway chat 400 "Model 'zai-org/GLM-OCR' does not support chat."; its own port works over Wi-Fi) | **tested** |
+| POST | `/v1/ocr?model=<id>` | `{"input": data URI, "response_format": "json"}` → `data[0].text` + lines. PP-OCRv6 works. GLM-OCR: since 0.1.60 `/v1/ocr` answers 400 "does not support /v1/ocr. Use /v1/chat/completions with an image." and the gateway's chat route reads it on every link (USB too; tested 0.1.62, ~2 s); up to 0.1.39 `/v1/ocr` answered 404 "Endpoint not found", gateway chat refused it and only its own port worked (Wi-Fi) | **tested** |
 | GET/POST | `/v1/music/info`, `/v1/music/sessions`, `/v1/music/generate[/wav\|/preview\|/resume]`, `/v1/music/sessions/{id}/download?format=mp3` | music (Foundation-1 loops via `/generate/wav` with `{model, prompt, config}`; SongGeneration via `/generate/preview` + `/resume`) | **tested** |
 | GET/POST | `/v1/3d/capabilities`, `/v1/3d/tasks`, `/v1/3d/tasks/{id}`, `/v1/3d/tasks/{id}/cancel` | 3D models' stages: multipart `stage` (background, shape, simplify, texture, export), `params` JSON, files. Each model lists its stages, inputs and params at `/v1/3d/capabilities` (`api_schema: image-to-3d/v2`); see the 3D notes below | **tested** (Hunyuan3D-2.1, TRELLIS.2-4B) |
 | GET | `/v1/video/info?model=<id>` | a loaded video model's options (0.1.38): `canvases` (the only sizes it takes: MiniMax-H3-Turbo 1344x768, 768x1344, 832x480, 480x832), `step_options` (4-8), `default_steps` (7), `fps` (24), `max_keyframes` (2), `audio` (32 kHz stereo). `/v1/video/capabilities` doesn't exist | **tested** |
@@ -155,7 +155,7 @@ Port from `GET /api/v1/models/running`; changes on every load. Blocked over USB.
 | Foundation-1 | `POST :port/v1/generate/wav {"prompt", "config": {seconds_total, steps, cfg_scale, seed}}` → WAV; has `/openapi.json` |
 | SongGeneration-v2 | `POST :port/v1/generate {"config": {caption, lyrics, generation_type: mixed\|bgm\|vocal\|separate, seconds_total, seed, steps, temperature, top_k, top_p}}` → `audio_data` (48 kHz); only `config` at the top level |
 | Hunyuan3D-2.1 | `POST :port/v1/tasks` (multipart, as `/v1/3d/tasks`); `GET :port/v1/tasks/{id}` |
-| GLM-OCR | `POST :port/v1/chat/completions` with the image and the text `Text Recognition:` |
+| GLM-OCR | `POST /v1/chat/completions` (gateway, 0.1.60+; its own port `:port` up to 0.1.39) with the image and the text `Text Recognition:` |
 
 ## Knowledge base / vault (`/kb`)
 
@@ -289,13 +289,13 @@ From Tiiny's docs (**docs**), not tested here.
     `shutdown` (Settings shows the button only then), and the old `/api/v1/sys/shutdown/` when the v2 service is
     missing (404, TiinyOS 0.1.39). When the speech-to-text model refuses the language hint ("use language=auto"), the
     transcription asks again with `language: auto` and keeps it for the recording's other parts. Nothing in the studio
-    reads the TiinyOS version from `device_info`;
-    `tools/api_snapshot.py` already asks `/upgrade/api/v2/device` first.
+    reads the TiinyOS version from `device_info`; `tools/api_snapshot.py` already asks `/upgrade/api/v2/device` first.
+    GLM-OCR reads through the gateway's chat route when `/v1/ocr` says to (every link), its own port only on 0.1.39.
 
 - One request at a time; images are one per request (`n` > 1 fails).
 - Port 80 returns 502 until the TiinyOS app has connected since boot (or `tiiny login` from the Tiiny CLI has run).
-- Over USB only port 80 (and 3588) is open: no model ports, so no GLM-OCR and no SongGeneration direct
-  route (separate tracks, exact-length songs). The USB /30 is derived from the serial and can land in
+- Over USB only port 80 (and 3588) is open: no model ports, so no SongGeneration direct route (separate tracks,
+  exact-length songs), and up to 0.1.39 no GLM-OCR (0.1.60's gateway routes it). The USB /30 is derived from the serial and can land in
   Docker's `172.17.x.x`.
 - Hunyuan3D `background` stage fails (BriefNet missing; still on 0.1.37); SongGeneration style reference fails
   (`xh2a backend fail`); it works on the current TiinyOS (tested 2026-11-21). Which models take one: `model_info.model.

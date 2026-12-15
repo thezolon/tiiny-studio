@@ -33,7 +33,7 @@ const HELP = () => el("details", { class: "set-help" },
   el("ol", {},
     el("li", {}, el("b", {}, "API key: "), "in TiinyOS, click your avatar (lower-left) → Settings → API Key, then the copy icon next to the key."),
     el("li", {}, el("b", {}, "Address: "), "avatar → Settings → Networks shows the Tiiny's IP (turn on Wi-Fi first under Settings → Wi-Fi). Your router's or phone hotspot's device list works too."),
-    el("li", {}, el("b", {}, "USB cable: "), "the Tiiny is the other address on the cable's tiny network, e.g. 172.20.31.109 if your PC is …110. Separate song tracks and GLM-OCR need Wi-Fi/LAN" + (SET.info?.app ? "." : ", and Docker can't reach a 172.17.x.x USB address (see the guide)."))),
+    el("li", {}, el("b", {}, "USB cable: "), "the Tiiny is the other address on the cable's tiny network, e.g. 172.20.31.109 if your PC is …110. Separate song tracks need Wi-Fi/LAN" + (SET.info?.app ? "." : ", and Docker can't reach a 172.17.x.x USB address (see the guide)."))),
   el("p", {}, "Don't use the ", el("code", {}, "openai.api.tiiny"), " URLs from that page: they only work on the PC running TiinyOS. ",
     el("a", { href: "/docs/CONNECTING.md", target: "_blank", rel: "noopener" }, "Full guide")));
 

@@ -32,7 +32,7 @@ Showcase and discussion: [Tiiny Studio on TiinyVerse](https://tiinyverse.com/pos
   headings from font size (scans stay plain paragraphs); copy it or save a .txt/.md. A document with
   pictures saves as a .zip: the note plus an attachments/ folder, with each picture embedded where it
   was (unzip it into an Obsidian vault or any notes folder). Nothing is saved. OCR uses PP-OCRv6
-  Small/Medium or GLM-OCR (GLM-OCR needs Wi-Fi/LAN because the gateway can't route it). Not supported:
+  Small/Medium or GLM-OCR (on TiinyOS 0.1.39 and earlier GLM-OCR needs Wi-Fi/LAN). Not supported:
   old binary Office files (.doc/.xls/.ppt) and iPhone HEIC photos.
 - **Chat**: talk to the loaded model with streaming replies and an optional thinking view (a switch for models that
   can turn it off, "Always thinks" for ones that can't); attach
@@ -255,8 +255,8 @@ off in Docker. New pictures, songs and videos carry their prompt (or spoken text
   `voices.json`, `images/`).
 - **Works on Wi-Fi/LAN and USB.** Images, chat, transcription, voice cloning, OCR, 3D and music go
   through the device's gateway (port 80), which every connection exposes. Over USB the models' own
-  ports are blocked, so songs come from the gateway's preview route (no separate tracks) and GLM-OCR
-  is unavailable; the studio says so where it matters.
+  ports are blocked, so songs come from the gateway's preview route (no separate tracks) and, up to
+  TiinyOS 0.1.39, GLM-OCR is unavailable; the studio says so where it matters.
 
 | file | what |
 |---|---|
@@ -327,8 +327,8 @@ Things on the Tiiny's side (TiinyOS 0.1.35 to 0.1.38) that the studio works arou
 
 - The 3D models' `background` stage fails (BriefNet is missing; Hunyuan3D and TRELLIS.2 alike), so the studio cuts
   the subject out with Qwen-Image first and doesn't offer the stage.
-- GLM-OCR isn't reachable through the gateway (`/v1/ocr` 404, chat 400), so the studio uses its own port, which
-  only works over Wi-Fi/LAN; PP-OCRv6 works on every link.
+- Up to TiinyOS 0.1.39, GLM-OCR isn't reachable through the gateway (`/v1/ocr` 404, chat 400), so the studio uses its
+  own port, which only works over Wi-Fi/LAN. From 0.1.60 the gateway's chat route reads with it on every link.
 - Video (MiniMax-H3-Turbo, 0.1.38) is slow: about 7 minutes for 2 seconds at 480p with 4 steps, over 15 at 7. Only a
   start picture works; an end picture (`last_image`) is ignored, so the studio doesn't offer one.
 - Supertonic-3 failed through the gateway on TiinyOS 0.1.38 ("The upstream TTS model failed"); it works from 0.1.39.

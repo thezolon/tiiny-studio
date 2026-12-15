@@ -8,6 +8,8 @@
   shows how to check one with `gh attestation verify`. (Code signing for the Windows installers is still to come.)
 
 **Fixed**
+- **GLM-OCR on TiinyOS 0.1.60 and later:** reading text with it failed on every connection. It reads again, now over
+  the USB cable too.
 - **Desktop app (Windows):** links that open in a new window did nothing, such as "Open the release page" in the update
   notice, links in chat answers and the credit link in Settings. They open in your web browser again.
 

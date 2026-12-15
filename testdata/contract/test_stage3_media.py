@@ -92,6 +92,23 @@ class Media(ContractCase):
         self.check_job({"kind": "ocr", "model": "Fake/Not-Loaded", "image": PNG}, "error", error="Not-Loaded isn't loaded. Load it from the Models panel.",
                        calls=[STATUS, ("GET", "/api/v1/models/running")])
 
+    def test_glm_ocr_reads_through_the_gateways_chat_route(self):
+        # TiinyOS 0.1.60+: /v1/ocr refuses GLM-OCR and names the chat route, which reads it on every link (USB: no own port)
+        glm = {"kind": "ocr", "model": "Fake/GLM-OCR", "image": PNG, "ephemeral": True, "load": "Fake/GLM-OCR"}
+        entry = {"kind": "ocr", "params": {"model": "Fake/GLM-OCR"}, "text": "FAKE GLM OCR\n\nsecond line",
+                 "lines": [{"text": "FAKE GLM OCR", "score": None}, {"text": "second line", "score": None}]}
+        job, _ = self.check_job({**glm, "flags": {"closed_port": True}}, entry=entry,
+                                calls=[STATUS, ("GET", "/api/v1/models/running"), ("POST", "/v1/ocr"), ("POST", "/v1/chat/completions")])
+        chat = [c for c in self.calls() if c[:2] == ("POST", "/v1/chat/completions")][-1][2]
+        self.assertEqual(chat["model"], "Fake/GLM-OCR")
+        self.assertEqual(chat["messages"][0]["content"][0], {"type": "image_url", "image_url": {"url": PNG}})
+        # TiinyOS 0.1.39 over Wi-Fi: no gateway route, so its own port, without the key
+        self.check_job({**glm, "flags": {"old_os": True}}, entry=entry,
+                       calls=[STATUS, ("GET", "/api/v1/models/running"), ("POST", "/v1/ocr"), ("GET", "/v1/models"), ("POST", "/v1/chat/completions")])
+        # TiinyOS 0.1.39 over USB: no gateway route and no own port, so it says to use PP-OCRv6
+        self.check_job({**glm, "flags": {"old_os": True, "closed_port": True}}, "error",
+                       error="GLM-OCR only works over Wi-Fi/LAN (the gateway can't route it). Use PP-OCRv6 on this connection.")
+
     def test_disk_space(self):
         job = {"kind": "image", "model": IMAGE, "load": IMAGE, "prompt": "RUST TEST duck", "size": "512x512"}
         self.check_job({**job, "flags": {"disk_free_gb": 1.5}}, "error", calls=[STATUS],
