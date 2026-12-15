@@ -27,19 +27,15 @@ env:
 
 jobs:
   test:
-    name: Test on ${{ matrix.name }}
+    name: Test on ${{ fromJSON('{"windows-2025":"Windows","windows-11-arm":"Windows ARM","macos-26":"macOS","macos-15-intel":"macOS Intel","ubuntu-22.04":"Linux","ubuntu-22.04-arm":"Linux ARM"}')[matrix.os] }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows, os: windows-2025 }
-          - { name: Windows ARM, os: windows-11-arm }
-          - { name: macOS, os: macos-26 }   # macos-15 (Apple Silicon) often had no free runner within 15 min (2026-12-14)
-          - { name: macOS Intel, os: macos-15-intel }   # shipped in the releases, so tested too
-          - { name: Linux, os: ubuntu-22.04 }
-          - { name: Linux ARM, os: ubuntu-22.04-arm }
+        # macos-26 is Apple Silicon (macos-15 often had no free runner, 2026-12-14); macos-15-intel is shipped too
+        os: [windows-2025, windows-11-arm, macos-26, macos-15-intel, ubuntu-22.04, ubuntu-22.04-arm]
         # Apple Silicon runners are scarce (jobs often got none within 15 min): pull requests test on the Intel Mac,
-        # main (after each merge) and manual runs on both
+        # main (after each merge) and manual runs on both. os is a real axis so this exclude applies (GitHub applies
+        # exclude before include, so it can't remove include-only entries).
         exclude:
           - os: ${{ github.event_name == 'pull_request' && 'macos-26' || 'none' }}
     runs-on: ${{ matrix.os }}
