@@ -96,6 +96,12 @@ From the [Releases](../../releases) page, download the installer for your comput
 > machines with a real Tiiny. The macOS, Linux and Windows ARM apps are built and smoke-tested automatically but
 > haven't been tried by hand yet; reports are welcome (see [ROADMAP.md](ROADMAP.md)).
 
+> **Checking a download** (from 0.7.4 on): every file on the Releases page, and the Docker image, comes with a signed
+> record that GitHub's own build made it from this repository's code. With the [GitHub CLI](https://cli.github.com):
+> `gh attestation verify <file> --repo thezolon/tiiny-studio`, or for Docker
+> `gh attestation verify oci://ghcr.io/thezolon/tiiny-studio:<version> --repo thezolon/tiiny-studio`. Checksums are in
+> `SHA256SUMS.txt`.
+
 - **Windows:** run the setup (no admin rights needed; it installs for you only). The first time, Windows may
   say *"Windows protected your PC"* because the app isn't code-signed: click **More info → Run anyway**. Start
   it from the Start menu. To update, run a newer setup over it.
