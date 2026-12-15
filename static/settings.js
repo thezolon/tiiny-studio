@@ -285,3 +285,13 @@ function closeSettings() { if (SET.onClose) { const f = SET.onClose; SET.onClose
 $("#settingsBtn").onclick = () => openSettings(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#settingsModal").classList.contains("show")) { e.stopPropagation(); closeSettings(); } }, true);
 document.addEventListener("DOMContentLoaded", loadSettings);
+// In the Windows app a clicked <a target="_blank"> did nothing ("Open the release page", reported 2026-11-22), while
+// window.open reached the app, which opens web links in the system browser. So in the app such clicks go through
+// window.open, with any modifier too (the app has no tabs). Browsers are untouched.
+document.addEventListener("click", (e) => {
+  if (!SET.info?.app || e.defaultPrevented || e.button !== 0) return;
+  const a = e.target.closest('a[target="_blank"][href]');
+  if (!a || !/^https?:/i.test(a.href)) return;
+  e.preventDefault();
+  window.open(a.href, "_blank", "noopener");
+});
