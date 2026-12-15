@@ -190,7 +190,8 @@ jobs:
           # (Rust's floor for Apple Silicon; lower for Intel)
           exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
           echo "Info.plist LSMinimumSystemVersion: $(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist" 2>&1)"
-          minos=$(otool -l "$exe" | awk '/LC_BUILD_VERSION/ { f = 1 } f && $1 == "minos" { print $2; exit }')
+          # Apple Silicon binaries record it in LC_BUILD_VERSION (minos), Intel ones in LC_VERSION_MIN_MACOSX (version)
+          minos=$(otool -l "$exe" | awk '/LC_BUILD_VERSION/ { b = 1 } /LC_VERSION_MIN_MACOSX/ { m = 1 } (b && $1 == "minos") || (m && $1 == "version") { print $2; exit }')
           echo "binary minimum macOS: $minos"
           [ -n "$minos" ] && [ "${minos%%.*}" -le 11 ]
       - name: Collect the installers
