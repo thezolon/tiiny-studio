@@ -398,7 +398,8 @@ function mediaBadges(m) {
   const d = m.desc || "";
   if (m.type === "Text-to-Speech") return [(m.supported || []).includes("Voice Clone") ? "Voice clone" : "Speech", /10 languages/i.test(d) && "10 languages", "Style instructions"].filter(Boolean);
   if (m.type === "ASR") return ["Transcribe", /30 languages/.test(d) && "30 languages", /detect/i.test(d) && "Auto-detect language"].filter(Boolean);
-  if (m.type === "Music Generation") return /song|lyric/i.test(m.id + d.slice(0, 300)) ? ["Full songs", "Lyrics + style", "Vocals or instrumental", "Up to 4:30"] : ["Loops", "BPM + key locked", "4 / 8 bars"];
+  // no length here: it differs per model (AceStep goes to 8 min); the Song panel shows the loaded model's limit when it reports one
+  if (m.type === "Music Generation") return /song|lyric/i.test(m.id + d.slice(0, 300)) ? ["Full songs", "Lyrics + style", /yue/i.test(m.id) ? "With vocals" : "Vocals or instrumental"] : ["Loops", "BPM + key locked", "4 / 8 bars"];
   if (CHAT_TYPES.includes(m.type)) return ["Improve prompts", "Lyrics", "Loop tags", seesImages(m) && "Describe images"].filter(Boolean);
   if (m.type === "Image-to-Text") return [layoutOnly(m) ? "Page layout only" : "Text from images (OCR)"];
   if (m.type === "Text-to-Video") return ["Text or picture → video", /audio/i.test(d) && "With sound"].filter(Boolean);
