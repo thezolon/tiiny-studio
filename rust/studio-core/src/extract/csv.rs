@@ -241,7 +241,7 @@ fn guess_quote_and_delimiter(
         r#"(?sm)(?P<delim>[^\w\n"'])(?P<space> ?)(?P<quote>["']).*?(?P=quote)(?:$|\n)"#,
         r#"(?sm)(?:^|\n)(?P<quote>["']).*?(?P=quote)(?:$|\n)"#,
     ];
-    let mut found: Option<(Regex, Vec<fancy_regex::Captures>)> = None;
+    let mut found: Option<(Regex, Vec<fancy_regex::Captures<'_, str>>)> = None;
     for p in pats {
         let r = re(p)?;
         let caps: Vec<_> = r
