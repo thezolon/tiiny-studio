@@ -91,10 +91,10 @@ class RecoverStory(RecoverBase):
         self.assertNotEqual(py["files"][2][2], py["files"][0][2])
         video = next(e for e in py["history"] if e["kind"] == "video")
         self.assertEqual(video["params"], {"model": fake_tiiny.VIDEO, "prompt": "", "size": "832x480", "seconds": 3, "recovered": True})
-        self.assertEqual(py["again"][0], {"recovered": [], "baseline": False})
+        self.assertEqual(py["again"][0], {"recovered": [], "failed": [], "baseline": False})
         self.assertEqual([c[:2] for c in py["again"][1]], [("GET", "/v1/videos"), ("GET", "/v1/music/sessions")])
         self.assertEqual([c[:2] for c in py["deleted"]], [("DELETE", "/v1/music/sessions/s-song"), ("DELETE", "/v1/music/sessions/s-loop")])
-        self.assertEqual(py["after"][0], {"recovered": [], "baseline": False})
+        self.assertEqual(py["after"][0], {"recovered": [], "failed": [], "baseline": False})
 
 
 class RecoverJobs(RecoverBase):
@@ -117,10 +117,33 @@ class RecoverJobs(RecoverBase):
         request(base, "POST", "/api/history/delete", {"ids": [loop["entry"]["id"]]})
         self.wait_sent("DELETE", "/v1/music/sessions/" + sessions[1])
 
+    def test_a_refused_download_is_not_found_again(self):
+        """What the Tiiny lists but won't hand over (0.1.62 answers 404 for songs no longer in its cache) is reported and
+        noted as seen, so the next start doesn't announce it again; what it couldn't give right now (503) is tried again."""
+        base = self.h.rs_url
+        gone = [404, "Generated audio for this music session is not available in the gateway cache. Please generate again before downloading."]
+        self.post_fake("/__reset")
+        self.recover()  # the baseline
+        self.post_fake("/__seed", {"videos": [{"id": "vid-gone"}],
+                                   "sessions": [{"session_id": "s-gone", "model_id": SONG, "age": 20}, {"session_id": "s-later", "model_id": LOOP, "route": "generate_wav", "age": 10}]})
+        self.post_fake("/__flags", {"fail": {"/v1/videos/vid-gone/content": gone, "/v1/music/sessions/s-gone/download": gone,
+                                             "/v1/music/sessions/s-later/download": [503, "busy"]}})
+
+        def pending():
+            return request(base, "POST", "/api/device/recover", {"check": True}).json["pending"]
+        self.assertEqual(pending(), [{"kind": "video"}, {"kind": "song"}, {"kind": "loop"}])
+        self.assertEqual(self.recover()[0], {"recovered": [], "baseline": False, "failed": [
+            {"kind": "video", "retry": False}, {"kind": "song", "retry": False}, {"kind": "loop", "retry": True}]})
+        self.assertEqual(self.history(), [])
+        self.assertEqual(pending(), [{"kind": "loop"}])  # only the one worth asking again
+        self.post_fake("/__flags", {"fail": {}})
+        self.assertEqual([r["kind"] for r in self.recover()[0]["recovered"]], ["loop"])
+        self.assertEqual([e["device"]["music_session"] for e in self.history()], ["s-later"])
+
     def test_unreadable_device_recovers_nothing(self):
         self.post_fake("/__reset")
         self.post_fake("/__flags", {"fail": {"/v1/videos": [500, "boom"], "/v1/music/sessions": [500, "boom"]}})
-        self.assertEqual(self.recover()[0], {"recovered": [], "baseline": False})
+        self.assertEqual(self.recover()[0], {"recovered": [], "failed": [], "baseline": False})
 
 
 if __name__ == "__main__":

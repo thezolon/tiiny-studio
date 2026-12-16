@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+- **"Found N songs on the Tiiny… saving…" on every start, with nothing saved:** current TiinyOS keeps songs listed
+  for weeks (also ones made in the Tiiny's own apps) after their audio is gone. The studio now says it couldn't save
+  them and stops looking for them. One it couldn't copy for another reason (the Tiiny busy or out of reach) is tried
+  again next time, and the page says so (reported on the Tiiny Discord).
+
 ## 0.7.4 (2026-12-16)
 
 A security and quality release: the studio now passes SonarQube Cloud with A ratings for security, reliability and
