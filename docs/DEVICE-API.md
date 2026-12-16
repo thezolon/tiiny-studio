@@ -314,7 +314,10 @@ From Tiiny's docs (**docs**), not tested here.
   request with a verse and a chorus took 316 s over USB (2026-11-18, YuE2-3B, load 10 s), so plan on ~10 s per requested
   second: a 270 s song is ~45 minutes). The answer to that one long request arrived normally over USB; a plain-gateway
   song's session shows in `/v1/music/sessions` only once it's `completed`, and is gone once the answer was sent (the fake
-  does the same; a song whose answer was lost stays listed, which is what the studio's recovery looks for). AceStep's own
+  does the same; a song whose answer was lost stays listed, which is what the studio's recovery looks for). **On 0.1.62** (checked
+  2026-12-16) sessions stay listed for weeks (a user saw songs made in TiinySound counted too), but their download answers
+  404 "Generated audio for this music session is not available in the gateway cache. Please generate again before
+  downloading." The studio notes such a session as seen and doesn't ask again. AceStep's own
   settings go **nested** in `config.ace_step` (`bpm` number, `key_scale` "G major", `time_signature` "4",
   `vocal_language`, `negative_prompt`); at the top of `config` they're refused ("Extra inputs are not permitted").
 - **Voice models** (tested 2026-10-30, 0.1.38, `POST /v1/audio/speech`): a built-in speaker goes in `voice` (Qwen3-TTS

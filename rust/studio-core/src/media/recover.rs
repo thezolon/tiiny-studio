@@ -50,8 +50,17 @@ pub async fn session_ids(state: &AppState, to: &Target) -> Option<BTreeSet<Strin
     )
 }
 
-/// A file from the gateway: the bytes of a 200 answer, nothing otherwise.
-async fn fetch(state: &AppState, to: &Target, path: &str, timeout: u64) -> Option<Vec<u8>> {
+/// Why a result stayed on the device.
+enum Missed {
+    /// The device answered that it won't hand it over (0.1.62 keeps songs listed for weeks but answers 404 "not available
+    /// in the gateway cache"): a later look won't get it either.
+    ForGood,
+    /// It couldn't be reached, was busy or failed (5xx), refused the key, or the file couldn't be saved here.
+    ForNow,
+}
+
+/// A file from the gateway: the bytes of a 200 answer.
+async fn fetch(state: &AppState, to: &Target, path: &str, timeout: u64) -> Result<Vec<u8>, Missed> {
     let res = state
         .http
         .get(format!("{}{path}", to.url))
@@ -59,11 +68,17 @@ async fn fetch(state: &AppState, to: &Target, path: &str, timeout: u64) -> Optio
         .timeout(Duration::from_secs(timeout))
         .send()
         .await
-        .ok()?;
-    if res.status().as_u16() != 200 {
-        return None;
+        .map_err(|_| Missed::ForNow)?;
+    match res.status().as_u16() {
+        200 => res
+            .bytes()
+            .await
+            .map(|b| b.to_vec())
+            .map_err(|_| Missed::ForNow),
+        401 | 403 | 408 | 429 => Err(Missed::ForNow),
+        400..=499 => Err(Missed::ForGood),
+        _ => Err(Missed::ForNow),
     }
-    res.bytes().await.ok().map(|b| b.to_vec())
 }
 
 /// A number the device sent as a number or as text ("2.29167").
@@ -93,7 +108,7 @@ pub async fn recover(state: &AppState, check: bool) -> Value {
         return nothing;
     }
     let Ok(_device) = state.device_lock.try_lock() else {
-        return nothing;
+        return json!({"recovered": [], "baseline": false, "busy": true});
     };
     let vids = device_list(state, &to, "/v1/videos", "data").await;
     let sessions = device_list(state, &to, "/v1/music/sessions", "sessions").await;
@@ -174,20 +189,34 @@ pub async fn recover(state: &AppState, check: bool) -> Value {
             .collect();
         return json!({"pending": pending, "baseline": false});
     }
+    let mut failed = vec![];
     for v in &vids {
-        if let Some(e) = recover_video(state, &to, v).await {
-            out.push(e);
+        match recover_video(state, &to, v).await {
+            Ok(e) => out.push(e),
+            Err(m) => failed.push(missed(state, text(v, "id"), "video", m)),
         }
     }
     for s in &new {
-        if let Some(e) = recover_session(state, &to, s).await {
-            out.push(e);
+        let kind = session_kind(text(s, "model_id"));
+        match recover_session(state, &to, s).await {
+            Ok(e) => out.push(e),
+            Err(m) => failed.push(missed(state, text(s, "session_id"), kind, m)),
         }
     }
-    json!({"recovered": out, "baseline": false})
+    json!({"recovered": out, "failed": failed, "baseline": false})
 }
 
-async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Option<Value> {
+/// What the page hears about a result left on the device. One the device won't hand over is noted as seen, or every
+/// start would find it again and fail again; the rest are tried at the next look.
+fn missed(state: &AppState, device_id: &str, kind: &str, why: Missed) -> Value {
+    let retry = matches!(why, Missed::ForNow);
+    if !retry {
+        state.store.mark_seen(&[device_id.to_string()], false);
+    }
+    json!({"kind": kind, "retry": retry})
+}
+
+async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Result<Value, Missed> {
     let vid = text(v, "id");
     let data = fetch(
         state,
@@ -195,13 +224,15 @@ async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Option<Value
         &format!("/v1/videos/{}/content", quote(vid)),
         600,
     )
-    .await
-    .filter(|d| !d.is_empty())?;
+    .await?;
+    if data.is_empty() {
+        return Err(Missed::ForGood);
+    }
     let id = new_id();
     let out = super::dated(&format!("{id}-video.mp4"));
     tokio::fs::write(state.store.images.join(&out), data)
         .await
-        .ok()?; // can't write here: it stays on the device for the next look
+        .map_err(|_| Missed::ForNow)?; // can't write here: it stays on the device for the next look
     let secs = num(v.get("seconds"))
         .filter(|x| x.is_finite())
         .map_or(2, |x| py_round(x).max(1));
@@ -220,7 +251,7 @@ async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Option<Value
         "sources": [], "outputs": [out], "duration": duration});
     if state.store.add_history(entry).is_err() {
         crate::store::shred(&state.store.images.join(&out));
-        return None;
+        return Err(Missed::ForNow);
     }
     state.store.mark_seen(&[vid.to_string()], false);
     let _ = device::call(
@@ -232,7 +263,7 @@ async fn recover_video(state: &AppState, to: &Target, v: &Value) -> Option<Value
         Some((&to.url, &to.key)),
     )
     .await; // the device keeps it an hour otherwise
-    Some(json!({"id": id, "kind": "video"}))
+    Ok(json!({"id": id, "kind": "video"}))
 }
 
 fn session_kind(model: &str) -> &'static str {
@@ -243,7 +274,7 @@ fn session_kind(model: &str) -> &'static str {
     }
 }
 
-async fn recover_session(state: &AppState, to: &Target, s: &Value) -> Option<Value> {
+async fn recover_session(state: &AppState, to: &Target, s: &Value) -> Result<Value, Missed> {
     let sid = text(s, "session_id");
     let model = text(s, "model_id");
     let mp3 = fetch(
@@ -252,22 +283,24 @@ async fn recover_session(state: &AppState, to: &Target, s: &Value) -> Option<Val
         &format!("/v1/music/sessions/{}/download?format=mp3", quote(sid)),
         120,
     )
-    .await
-    .filter(|m| m.len() > 1000)?;
+    .await?;
+    if mp3.len() <= 1000 {
+        return Err(Missed::ForGood);
+    }
     let id = new_id();
     let kind = session_kind(model);
     let out = super::dated(&format!("{id}-{kind}.mp3"));
     tokio::fs::write(state.store.images.join(&out), mp3)
         .await
-        .ok()?;
+        .map_err(|_| Missed::ForNow)?;
     let entry = json!({"id": id, "created": now() as i64, "kind": kind, "seconds": 0, "params": {"model": model, "recovered": true},
         "sources": [], "outputs": [out], "downloads": [], "duration": null, "device": {"music_session": sid, "device_id": to.id}});
     if state.store.add_history(entry).is_err() {
         crate::store::shred(&state.store.images.join(&out));
-        return None;
+        return Err(Missed::ForNow);
     }
     state.store.mark_seen(&[sid.to_string()], false); // the session stays on the Tiiny until the entry is deleted
-    Some(json!({"id": id, "kind": kind}))
+    Ok(json!({"id": id, "kind": kind}))
 }
 
 /// Delete the Tiiny's copy of these songs and loops (their entries are gone). Best effort, in the background (it waits

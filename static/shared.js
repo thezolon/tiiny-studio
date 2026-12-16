@@ -238,13 +238,17 @@ async function recoverFromDevice() {
     const what = (list) => { const n = (k) => list.filter((x) => x.kind === k).length;
       return [["video", "video"], ["song", "song"], ["loop", "loop"]].filter(([k]) => n(k)).map(([k, w]) => `${n(k)} ${w}${n(k) > 1 ? "s" : ""}`).join(" and "); };
     // say what's coming first: a video can take a while to copy over (#80)
-    const waiting = (await api("/api/device/recover", { method: "POST", body: JSON.stringify({ check: true }) })).pending || [];
+    const looked = await api("/api/device/recover", { method: "POST", body: JSON.stringify({ check: true }) });
+    if (looked.busy) { recoverAsked = false; return; }  // a job has the Tiiny: ask again when the models next load
+    const waiting = looked.pending || [];
     if (!waiting.length) return;
     toast(`Found ${what(waiting)} on the Tiiny that ${waiting.length > 1 ? "aren't" : "isn't"} in your library: saving…`);
-    const got = (await api("/api/device/recover", { method: "POST", body: "{}" })).recovered || [];
-    if (!got.length) return;
-    await loadHistory();
-    toast(`Saved ${what(got)} from the Tiiny that wasn't in your gallery`);
+    const res = await api("/api/device/recover", { method: "POST", body: "{}" });
+    if (res.busy) { recoverAsked = false; return; }
+    const got = res.recovered || [], gone = (res.failed || []).filter((x) => !x.retry), later = (res.failed || []).filter((x) => x.retry);
+    if (got.length) { await loadHistory(); toast(`Saved ${what(got)} from the Tiiny that wasn't in your gallery`); }
+    if (gone.length) toast(`The Tiiny no longer has the audio of ${what(gone)}: ${gone.length > 1 ? "they weren't" : "it wasn't"} saved, and the studio won't look for ${gone.length > 1 ? "them" : "it"} again`);
+    if (later.length) toast(`Couldn't copy ${what(later)} from the Tiiny: the studio tries again next time`, "err");
   } catch (e) { recoverAsked = false; }  // quiet: the device may just be asleep; the next page load asks again
 }
 
