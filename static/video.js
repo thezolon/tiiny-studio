@@ -13,7 +13,8 @@ const shortSide = (size) => Math.min(...size.split("x").map(Number));
 /** A size's shape by its common name: 1344x768 and 832x480 are only nearly 16:9, but that's what people look for. */
 function videoShape(size) {
   const [w, h] = size.split("x").map(Number), off = (a) => Math.abs(Math.log((w * a.h) / (h * a.w)));
-  return ASPECTS.filter((a) => a.w).reduce((b, a) => (off(a) < off(b) ? a : b)).id;
+  const shapes = ASPECTS.filter((a) => a.w);
+  return shapes.reduce((b, a) => (off(a) < off(b) ? a : b), shapes[0]).id;
 }
 const VIDEO_LIMIT = 3600;  // the Tiiny stops a video render after 1 hour (TiinyOS 0.1.38, docs/DEVICE-API.md)
 const V = { prompt: store.get("video.prompt", ""), size: store.get("video.size", "832x480"), steps: store.get("video.steps", 4),
