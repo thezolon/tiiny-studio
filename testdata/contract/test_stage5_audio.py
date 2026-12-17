@@ -34,7 +34,8 @@ OWN = [RUN, ("GET", "/v1/models")]
 OS = ("GET", "/upgrade/api/v2/device")
 CAPS, TASKS = ("GET", "/v1/3d/capabilities"), ("POST", "/v1/3d/tasks")
 VIDEO_ID = "/v1/videos/video_00000000000000000000000000000001"
-VIDEO_CALLS = [SYS, RUN, ("POST", "/v1/videos"), ("GET", VIDEO_ID), ("GET", VIDEO_ID), ("GET", VIDEO_ID + "/content"), ("DELETE", VIDEO_ID)]
+VIDEO_INFO = ("GET", "/v1/video/info")  # asked before each clip: which lengths this size renders
+VIDEO_CALLS = [SYS, RUN, VIDEO_INFO, ("POST", "/v1/videos"), ("GET", VIDEO_ID), ("GET", VIDEO_ID), ("GET", VIDEO_ID + "/content"), ("DELETE", VIDEO_ID)]
 DOWNLOAD = ("GET", "/v1/music/sessions/sess-1/download")
 PLAIN_DOWNLOAD = ("GET", "/v1/music/sessions/plain-1/download")  # a song on the plain gateway route (/v1/music/generate)
 
@@ -614,6 +615,32 @@ class Video(Jobs):
         job, _ = self.run_job(self.video(seconds=7, steps=4))
         self.assertEqual(job["status"], "done", job.get("error"))
 
+    def test_video_length_is_sent_in_the_models_own_frame_counts(self):
+        # the 2026-12 model package renders 124, 141, 158 ... frames: a length becomes the next count that covers it
+        for size, seconds, frames in (("768x1024", 15, 362), ("768x1344", 7, 175), ("480x832", 8, 192), ("832x480", 2, 124)):
+            job, _ = self.run_job(self.video(size=size, seconds=seconds, flags={"video_grid": True}))
+            self.assertEqual(job["status"], "done", (size, seconds, job.get("error")))
+            sent = self.sent("/v1/videos")
+            self.assertEqual((sent.get("frames"), "seconds" in sent), (frames, False), (size, seconds))
+            self.assertEqual(job["entry"]["duration"], round(frames / 24, 1))
+            self.assertEqual(job["entry"]["params"]["seconds"], seconds)  # as asked for, so Reuse picks it again
+
+    def test_video_is_asked_for_in_h264(self):
+        # the 2026-12 package hands out AV1 otherwise, which macOS can't decode on an M1 Mac
+        job, _ = self.run_job(self.video(flags={"video_grid": True}))
+        self.assertEqual((job["status"], self.sent("/v1/videos").get("codec")), ("done", "h264"))
+
+    def test_video_too_long_for_its_size_is_refused(self):
+        grid = {"video_grid": True}
+        self.failed(self.video(size="480x832", seconds=9, flags=grid), "1 to 8 seconds long at 480x832")
+        self.assertNotIn(("POST", "/v1/videos"), [c[:2] for c in self.calls()])
+        self.failed(self.video(size="768x768", seconds=16, flags=grid), "1 to 15 seconds long at 768x768")
+        self.failed(self.video(size="768x768", seconds=0, flags=grid), "1 to 15 seconds long at 768x768")
+
+    def test_video_without_the_models_answer_is_not_guessed(self):
+        self.failed(self.video(flags={"fail": {"/v1/video/info": [500, "RUST TEST boom"]}}), "RUST TEST boom")
+        self.assertNotIn(("POST", "/v1/videos"), [c[:2] for c in self.calls()])
+
     def test_transcribe_can_be_cancelled_while_the_device_holds_the_request(self):
         base = self.h.rs_url
         request(self.h.fake_url, "POST", "/__reset")
@@ -654,7 +681,7 @@ class Video(Jobs):
         job, calls = self.finish(job)
         self.assertEqual(job["status"], "cancelled")
         deduped = [c[:2] for i, c in enumerate(calls) if i == 0 or c != calls[i - 1]]
-        self.assertEqual(deduped, [SYS, RUN, ("POST", "/v1/videos"), ("GET", VIDEO_ID), ("DELETE", VIDEO_ID), ("GET", VIDEO_ID)])  # deleting the clip stops the render
+        self.assertEqual(deduped, [SYS, RUN, VIDEO_INFO, ("POST", "/v1/videos"), ("GET", VIDEO_ID), ("DELETE", VIDEO_ID), ("GET", VIDEO_ID)])  # deleting the clip stops the render
 
     def test_video_info_and_workspace(self):
         request(self.h.fake_url, "POST", "/__reset")

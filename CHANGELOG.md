@@ -7,6 +7,13 @@
   for weeks (also ones made in the Tiiny's own apps) after their audio is gone. The studio now says it couldn't save
   them and stops looking for them. One it couldn't copy for another reason (the Tiiny busy or out of reach) is tried
   again next time, and the page says so (reported on the Tiiny Discord).
+- **Video with MiniMax-H3-Turbo's December 2026 package:** every clip failed at once ("MiniMax package supports
+  124..362 frames in increments of 17 …"). That package renders only the frame counts it lists, and the Tiiny turns
+  whole seconds into counts that aren't on the list. The studio now asks the loaded model for its lengths and sends
+  the one that covers what you picked, as H.264 (the package's own choice, AV1, doesn't play on an M1 Mac). The Video
+  tab offers the model's sizes as shape and resolution, and lengths it can render: 5 to 8 s at 480p and up to 15 s at
+  768p, where the longest would run past the Tiiny's 1-hour limit (the tab warns first). The time estimate is fitted to
+  clips made with this package. Packages that list no frame counts still take whole seconds up to 7.
 
 ## 0.7.4 (2026-12-16)
 

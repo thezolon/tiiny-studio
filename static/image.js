@@ -28,6 +28,11 @@ function modelSizeList(m) {
   }
   return out.length >= 2 ? out : null;
 }
+/** The little outline on a shape button. */
+function shapeIcon(w, h) {
+  const k = 18 / Math.max(w, h);
+  return el("i", { style: `width:${Math.max(6, w * k)}px;height:${Math.max(6, h * k)}px` });
+}
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 function aspectKey(w, h) {
   const g = gcd(w, h), k = `${w / g}:${h / g}`;
@@ -254,10 +259,9 @@ function renderComposer() {
   $("#aspects").replaceChildren(...shapeList.map((a) => {
     let w = a.w, h = a.h;
     if (a.id === "src") { const s = S.sources[0]; w = s ? s.w : 1; h = s ? s.h : 1; }
-    const k = 18 / Math.max(w, h);
     return el("button", { class: "aspect", "aria-pressed": S.aspect === a.id, hidden: a.id === "src" && !(edit && S.sources.length), title: a.id === "src" ? "Match the source image's shape" : a.id,
       onclick: () => { S.aspect = a.id; S.userPickedAspect = true; if (a.id !== "src") store.set("aspect", a.id); renderComposer(); } },
-      el("i", { style: `width:${Math.max(6, w * k)}px;height:${Math.max(6, h * k)}px` }), a.label || a.id);
+      shapeIcon(w, h), a.label || a.id);
   }));
   const [w, h] = sizeFor();
   $("#sizeReadout").textContent = `${w} × ${h}${shapeSet.verified ? " · model's verified sizes" : ""}`;
