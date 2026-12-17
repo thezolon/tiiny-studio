@@ -53,7 +53,8 @@ Showcase and discussion: [Tiiny Studio on TiinyVerse](https://tiinyverse.com/pos
   before the shape is built, since the 3D model otherwise builds the background too, as the floating shards around
   the dog above show.
 - **Video** with MiniMax-H3-Turbo: a prompt, or a picture to start from (**Animate** on any image), to a short clip
-  with matching sound, wide or tall, 480p or 768p. Slow on the device: about 7 minutes for 2 seconds at 480p.
+  with matching sound, wide, tall or square, 480p or 768p. Slow on the device: about 3 minutes for 5 seconds at 480x480,
+  27 at 768x1344.
 - **Helpers**: improve a prompt, describe an image, write lyrics, suggest loop tags. The studio loads the chat
   model they need and puts your models back afterwards (Settings → Model swapping).
 - **Gallery** (every workspace): search, smart search by meaning (the device's embedding model;
@@ -295,7 +296,7 @@ Gateway on port 80, `Authorization: Bearer <API key>`:
 | `POST /v1/audio/speech` | Voice clone: `model`, `input`, `ref_audio` (base64 WAV), `ref_text` (both required), `language`, `instruct`, `response_format` `wav`/`pcm`/`mp3`. The Base model only clones. |
 | `POST /v1/audio/transcriptions` | Multipart `model`, `file`, `language`; `json`/`text` only. Returns nothing for 48 kHz stereo song mixes, so the studio resamples to 16 kHz mono. |
 | `/v1/3d/*?model=<id>` | Proxy to the 3D model's container (`/v1/3d/tasks` → its `/v1/tasks`). Name the model on every call: with two 3D models loaded, an unnamed call goes to either. Each model lists its stages, inputs and params at `/v1/3d/capabilities`; Hunyuan3D-2.1 chains `mesh`, TRELLIS.2-4B chains `shape_artifact` and `geometry_artifact`. Multipart `stage`, `params` (JSON), files (`material_artifact` goes in `material`, `mesh_glb` in `mesh`), or `input_refs` to point at artifacts the device keeps (TRELLIS; they're too big to send back: 200 MB request limit). Poll `GET /v1/3d/tasks/{id}`; TRELLIS returns artifacts by id (`GET …/tasks/{id}/artifacts/{artifact_id}`); cancel `POST …/cancel`. Hunyuan3D (draft): shape ≈ 205 s, texture ≈ 230 s, export ≈ 60 s. TRELLIS.2 (draft, fast): shape ≈ 200 s, simplify ≈ 17 s, texture ≈ 100 s, export ≈ 45 s. |
-| `/v1/videos` | Video (MiniMax-H3-Turbo, OpenAI-style): POST `{model, prompt, size, seconds, steps, seed, image}` queues a clip; poll `GET /v1/videos/{id}`, fetch `…/content` (MP4 with sound), `DELETE` to stop or remove it. Only the sizes in `/v1/video/info?model=` (`canvases`) work. 2 s at 832x480, 4 steps ≈ 435 s; 5 s at 1344x768, 4 steps ≈ 32 min. |
+| `/v1/videos` | Video (MiniMax-H3-Turbo, OpenAI-style): POST `{model, prompt, size, seconds, steps, seed, image}` queues a clip; poll `GET /v1/videos/{id}`, fetch `…/content` (MP4 with sound), `DELETE` to stop or remove it. Only the sizes in `/v1/video/info?model=` (`canvases`) work. The 2026-12 model package also renders only the lengths listed there: send it `frames` instead of `seconds`, and `codec: "h264"` unless you want AV1. 5 s at 480x480 ≈ 170 s, at 768x1344 ≈ 27 min. |
 | `GET /api/v1/models/?including_downloading=false` | Installed models: `status`, `type`, `input`, `supported`, `npu_usage` (% of NPU), `load_time`, `desc`. |
 | `GET /api/v1/models/running` | Running instances with each container's `port`. |
 | `GET /api/v1/models/{id}/unload_candidate` | Whether there's room for a model, and what to unload if not. |
@@ -330,7 +331,8 @@ Things on the Tiiny's side (TiinyOS 0.1.35 to 0.1.38) that the studio works arou
 - Up to TiinyOS 0.1.39, GLM-OCR isn't reachable through the gateway (`/v1/ocr` 404, chat 400), so the studio uses its
   own port, which only works over Wi-Fi/LAN. From 0.1.60 the gateway's chat route reads with it on every link.
 - Video (MiniMax-H3-Turbo, 0.1.38) is slow: about 7 minutes for 2 seconds at 480p with 4 steps, over 15 at 7. Only a
-  start picture works; an end picture (`last_image`) is ignored, so the studio doesn't offer one.
+  start picture works; an end picture (`last_image`) is ignored, so the studio doesn't offer one. The 2026-12 model
+  package (0.1.62) takes about 3 minutes for 5 seconds at 480x480, 11 at 768x768 and 27 at 768x1344.
 - Supertonic-3 failed through the gateway on TiinyOS 0.1.38 ("The upstream TTS model failed"); it works from 0.1.39.
 - Up to TiinyOS 0.1.39, MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime often fail or
   leave out a sentence through the gateway (fixed in 0.1.60). On those versions the studio speaks through a voice

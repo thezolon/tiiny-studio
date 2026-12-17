@@ -1,15 +1,23 @@
 "use strict";
 /* Video workspace: text or a start image (and optionally an end frame) to a short clip with sound (MiniMax-H3-Turbo).
-   The sizes, steps and frame rate come from the loaded model's own /v1/video/info; MiniMax-H3's are the fallback. */
+   The sizes, lengths, steps and frame rate come from the loaded model's own /v1/video/info; MiniMax-H3's are the fallback. */
 
 TOOL_TYPES.video = "Text-to-Video";
 const VIDEO_INFO = { canvases: [{ width: 832, height: 480 }, { width: 480, height: 832 }, { width: 1344, height: 768 }, { width: 768, height: 1344 }],
   step_options: [4, 5, 6, 7, 8], default_steps: 7, fps: 24, max_keyframes: 2 };
-// MiniMax-H3-Turbo is compiled for clips up to 7 s; 8 s and longer fail at once ("no exported bucket fits", 0.1.38)
-const LENGTHS = [[2, "2 s"], [3, "3 s"], [5, "5 s"], [7, "7 s"]];
+// the 2026-12 package lists the frame counts each size renders (124, 141, 158 ...); one that lists none takes whole seconds
+// up to 7: 8 s and longer fail at once there ("no exported bucket fits", 0.1.38)
+const WHOLE_SECONDS = { min: 24, max: 168, step: 24 };
+const LENGTHS = [2, 3, 5, 7, 8, 10, 12, 15];  // seconds on offer, where the model has them
+const shortSide = (size) => Math.min(...size.split("x").map(Number));
+/** A size's shape by its common name: 1344x768 and 832x480 are only nearly 16:9, but that's what people look for. */
+function videoShape(size) {
+  const [w, h] = size.split("x").map(Number), off = (a) => Math.abs(Math.log((w * a.h) / (h * a.w)));
+  return ASPECTS.filter((a) => a.w).reduce((b, a) => (off(a) < off(b) ? a : b)).id;
+}
 const VIDEO_LIMIT = 3600;  // the Tiiny stops a video render after 1 hour (TiinyOS 0.1.38, docs/DEVICE-API.md)
 const V = { prompt: store.get("video.prompt", ""), size: store.get("video.size", "832x480"), steps: store.get("video.steps", 4),
-  seconds: store.get("video.seconds", 2), first: null, seed: "", view: null };
+  seconds: store.get("video.seconds", 2), first: null, seed: "", view: null, info: store.get("video.info", {}) };
 
 const VideoWS = {
   ...mediaWS({ kind: "video", p: "v", st: V, title: "Videos", empty: "Your videos will collect here.",
@@ -28,32 +36,44 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
     keepFocus($("#vPanel"), () => $("#vPanel").replaceChildren(...this.panel().filter(Boolean)));
     this.renderFoot(); this.renderStage(); this.renderStrip();
   },
-  /** The loaded video model's own options (/v1/video/info), MiniMax-H3's until it has answered. */
+  /** The video model's own options (/v1/video/info), kept for while it isn't loaded; MiniMax-H3's until it has answered once. */
   info() {
-    const m = modelForTool("video"), i = loadedInfo(m, () => this.render()) || {};
-    const canvases = (i.canvases || VIDEO_INFO.canvases).map((c) => `${c.width}x${c.height}`);
+    const m = modelForTool("video"), now = loadedInfo(m, () => this.render());
+    if (now && now !== V.info) store.set("video.info", V.info = now);
+    const i = V.info;
+    const list = i.canvases || VIDEO_INFO.canvases, key = (c) => `${c.width}x${c.height}`;
     const steps = i.step_options || VIDEO_INFO.step_options;
-    return { name: shortName(m?.id || "MiniMax-H3"), canvases, steps, defSteps: i.default_steps || VIDEO_INFO.default_steps,
+    return { name: shortName(m?.id || "MiniMax-H3"), canvases: list.map(key), steps,
+      frames: (size) => list.find((c) => key(c) === size)?.frames || i.frames || WHOLE_SECONDS, defSteps: i.default_steps || VIDEO_INFO.default_steps,
       fps: i.fps || VIDEO_INFO.fps, keyframes: i.max_keyframes ?? VIDEO_INFO.max_keyframes, audio: !!i.audio || !i.fps };
   },
-  /** Measured on 0.1.38 (4 steps): 2 s at 832x480 435 s, 7 s at 832x480 737 s, 5 s at 1344x768 1916 s; 2 s at 832x480 with
-   *  7 steps just over 15 min. A clip costs ~5 min whatever its length, then ~1 min per second at 480p; pixels cost more
-   *  than linearly (768p is ~5x 480p per second). */
-  estimate(size = V.size, seconds = V.seconds, steps = V.steps || this.info().defSteps) {
-    const [w, h] = size.split("x").map(Number);
-    return (314 + 60.4 * seconds * ((w * h) / (832 * 480)) ** 1.75) * (steps / 4) ** 1.4;
+  /** The sizes of a shape, smallest first. */
+  sizesOf(shape) { return this.info().canvases.filter((c) => videoShape(c) === shape).sort((a, b) => shortSide(a) - shortSide(b)); },
+  /** The lengths a size has: the next frame count that covers one is what the Tiiny renders. */
+  lengths(size = V.size) {
+    const t = this.info(), f = t.frames(size);
+    return LENGTHS.filter((s) => s * t.fps > f.min - f.step && s * t.fps <= f.max);
+  },
+  /** The chosen length, or the nearest this size has; the choice itself stays, for a size that has it. */
+  seconds(size = V.size) { const l = this.lengths(size); return l.filter((s) => s <= V.seconds).pop() || l[0]; },
+  /** With the 2026-12 package (0.1.62, 4 steps), fitted to 5 s at 480x480 170 s, 8 s there 278 s, 5 s at 768x768 643 s and
+   *  5 s at 768x1344 1631 s.
+   *  Older ones, measured on 0.1.38 (4 steps): 2 s at 832x480 435 s, 7 s at 832x480 737 s, 5 s at 1344x768 1916 s; 2 s at
+   *  832x480 with 7 steps just over 15 min. A clip costs ~5 min whatever its length, then ~1 min per second at 480p; pixels
+   *  cost more than linearly (768p is ~5x 480p per second). */
+  estimate(size = V.size, seconds = this.seconds(size), steps = V.steps || this.info().defSteps) {
+    const t = this.info(), f = t.frames(size), [w, h] = size.split("x").map(Number);
+    const frames = f.min + Math.ceil(Math.max(0, seconds * t.fps - f.min) / f.step) * f.step;  // FrameCounts::covering in video.rs
+    const n = w * h * frames / 1e6;
+    const secs = f === WHOLE_SECONDS ? 314 + 60.4 * seconds * ((w * h) / (832 * 480)) ** 1.75 : 40 + 2.2 * n + 0.08 * n * n;
+    return secs * (steps / 4) ** 1.4;
   },
   /** What would finish inside the Tiiny's 1-hour video limit (#80): the smallest size in this shape, the fewest
    *  steps, and as many seconds as fit with some margin. */
   fitAdvice() {
-    const t = this.info(), [w, h] = V.size.split("x").map(Number), tall = h > w;
-    const area = (c) => c.split("x").map(Number).reduce((x, y) => x * y, 1);
-    const size = t.canvases.filter((c) => { const [a, b] = c.split("x").map(Number); return (b > a) === tall; })
-      .sort((a, b) => area(a) - area(b))[0] || V.size;
-    const steps = Math.min(...t.steps);
-    let secs = V.seconds;
-    while (secs > 1 && this.estimate(size, secs, steps) > VIDEO_LIMIT * 0.9) secs--;
-    return `At ${size.split("x").map(Number).sort((a, b) => a - b)[0]}p and ${steps} steps, ${secs} s should fit.`;
+    const size = this.sizesOf(videoShape(V.size))[0] || V.size, steps = Math.min(...this.info().steps);
+    const secs = this.lengths(size).filter((s) => s <= this.seconds() && this.estimate(size, s, steps) <= VIDEO_LIMIT * 0.9).pop();
+    return secs ? `At ${shortSide(size)}p and ${steps} steps, ${secs} s should fit.` : "";
   },
   renderFoot() {
     const { ready, loads } = this.footModel("video");
@@ -70,7 +90,11 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
     const rerender = () => this.render(), t = this.info();
     if (!t.canvases.includes(V.size)) V.size = t.canvases.find((c) => c === "832x480") || t.canvases[0];
     if (V.steps && !t.steps.includes(V.steps)) V.steps = 0;
-    const sizeLabel = (c) => { const [w, h] = c.split("x").map(Number); return `${w > h ? "Wide" : "Tall"} ${Math.min(w, h)}p`; };
+    const shape = videoShape(V.size), shapes = ASPECTS.filter((a) => this.sizesOf(a.id).length);
+    const setShape = (id) => {  // the same resolution in another shape, where it has that
+      V.size = this.sizesOf(id).find((c) => shortSide(c) === shortSide(V.size)) || this.sizesOf(id)[0];
+      store.set("video.size", V.size); rerender();
+    };
     const frame = (which, label) => imageSlot({ img: V[which], clear: () => { V[which] = null; rerender(); }, cls: "mesh-src video-frame", key: "video-" + which,
       zone: label, title: label, hint: "Drop, paste or click", take: (f) => this.take(which, f[0]) });
     const prompt = el("textarea", { rows: "4", placeholder: "What happens in the clip: subject, motion, camera, sound…",
@@ -79,14 +103,18 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
     const vm = modelForTool("video");
     return [
       el("div", { class: "hint-line warn", style: "margin:0 0 14px" }, `Video is slow on the Tiiny: about ${fmtSec(this.estimate())} for these settings`
-        + (vm && vm.status !== "running" && !S.loading[vm.id] && swapOn("queue") ? `, plus about ${fmtSec(LOAD_EST)} to load ${shortName(vm.id)} (the button's time includes it)` : "") + " "
-        + "(2 s at 480p with 4 steps took 7 minutes). The device does nothing else meanwhile; start small."),
+        + (vm && vm.status !== "running" && !S.loading[vm.id] && swapOn("queue") ? `, plus about ${fmtSec(LOAD_EST)} to load ${shortName(vm.id)} (the button's time includes it)` : "") + ". "
+        + "The device does nothing else meanwhile; start small."),
       el("div", { class: "field", style: "margin-top:0" }, el("div", { class: "label" }, "Prompt"), el("div", { class: "prompt-wrap" }, prompt)),
       t.keyframes ? el("div", { class: "field" }, el("div", { class: "label" }, "Start from a picture", el("span", { class: "hint" }, "optional")),
         el("div", { class: "video-frames" }, frame("first", "First frame"))) : null,
-      el("div", { class: "field" }, el("div", { class: "label" }, "Size"), this.seg(t.canvases.map((c) => [c, sizeLabel(c)]), V.size, (v) => { V.size = v; }, "video.size")),
+      el("div", { class: "field" }, el("div", { class: "label" }, "Shape", el("span", { class: "hint" }, V.size.replace("x", " × "))),
+        el("div", { class: "aspects", style: `grid-template-columns:repeat(${shapes.length}, 1fr)` },
+          shapes.map((a) => el("button", { class: "aspect", "aria-pressed": a.id === shape, onclick: () => setShape(a.id) }, shapeIcon(a.w, a.h), a.id)))),
+      el("div", { class: "field" }, el("div", { class: "label" }, "Resolution"),
+        this.seg(this.sizesOf(shape).map((c) => [c, `${shortSide(c)}p`]), V.size, (v) => { V.size = v; }, "video.size")),
       el("div", { class: "field" }, el("div", { class: "label" }, "Length", el("span", { class: "hint" }, `${t.fps} fps${t.audio ? " · with sound" : ""}`)),
-        this.seg(LENGTHS, V.seconds, (v) => { V.seconds = v; }, "video.seconds")),
+        this.seg(this.lengths().map((s) => [s, `${s} s`]), this.seconds(), (v) => { V.seconds = v; }, "video.seconds")),
       el("details", { class: "adv" }, el("summary", {}, icon("i-chev"), "Advanced", el("span", { class: "sum" }, `${V.steps || t.defSteps} steps` + (V.seed ? " · seed " + V.seed : ""))),
         el("div", { class: "adv-body" },
           el("div", { class: "field" }, el("div", { class: "label" }, "Steps", el("span", { class: "hint" }, "fewer is faster")),
@@ -113,7 +141,7 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
       toast(`This clip is estimated at ${fmtSec(est)}, but the Tiiny stops a video after 1 hour, so it would end unfinished. ${this.fitAdvice()} Click again to start it anyway.`, "err");
       return;
     }
-    const body = { prompt: V.prompt.trim(), size: V.size, seconds: V.seconds, est: this.estimate() };
+    const body = { prompt: V.prompt.trim(), size: V.size, seconds: this.seconds(), est: this.estimate() };
     if (V.steps) body.steps = V.steps;
     if (V.first) body.image = V.first.uri;
     if (/^\d+$/.test(V.seed)) body.seed = Number(V.seed);
@@ -139,7 +167,7 @@ ${e.params?.recovered ? "" : `Took ${fmtSec(e.seconds)} to render · `}${e.param
     if (!e) {
       stage.append(el("div", { class: "empty" }, el("div", { class: "art" }, icon("i-film")), el("h2", {}, "Make a short video"),
         el("p", {}, `${this.info().name} turns a prompt, or a picture to start from, into a clip with matching sound. `
-          + "It's slow on the Tiiny: minutes per second of video, so try 2 s at 480p first."),
+          + "It's slow on the Tiiny, so try a short one at 480p first."),
         el("div", { class: "steps" }, el("span", {}, el("b", {}, "1"), "Describe it"), el("span", {}, el("b", {}, "2"), "Add a first frame (optional)"), el("span", {}, el("b", {}, "3"), "Download MP4"))));
       return;
     }

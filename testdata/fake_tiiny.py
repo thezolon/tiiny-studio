@@ -14,6 +14,7 @@ GET /upgrade/api/v2/device lists; power off needs "shutdown"),
 never stops), "image_warmup" N (the next N image requests fail like Qwen-Image just after loading), "cutout_png" (images
 come back as RGBA cut-outs), "video_flaky" N / "content_flaky" N (the next N video polls answer 502 / downloads 503),
 "video_hold" (a clip renders until it's cancelled), "video_no_room" (clips fail with the NPU's "Weight installation failed"),
+"video_grid" (the video model package of 2026-12: ten sizes, each with its own frame counts; any other length fails),
 "song_answer_lost" N (a plain-gateway song finishes on the device but its answer never arrives; the request hangs N seconds).
 "gateway_garbles" (speech through the gateway comes back a sentence short, like five voice models on 0.1.39; a voice
 model's own port, keyless /v1/models and /v1/audio/speech under its own name, is always whole).
@@ -112,15 +113,42 @@ VIDEO = "lightx2v/MiniMax-H3-Turbo"
 VIDEO_MAX_SECONDS = 7  # 0.1.38: 8 s and longer fail with "no exported bucket fits"
 
 
-def rendered_length(secs):
+def rendered_length(secs, frames=None):
     """A finished clip reports the length it really has: 0.1.38 rendered 2 s as 56 frames, "2.29167" seconds."""
-    frames = secs * 24 + 8
+    frames = frames or secs * 24 + 8
     return {"seconds": str(round((frames - 1) / 24, 5)), "frames": frames}
 
 
 VIDEO_INFO = {"family": "minimax_h3", "id": "MiniMax-H3-Turbo", "fps": 24, "default_steps": 7, "step_options": [4, 5, 6, 7, 8], "max_keyframes": 2,
               "audio": {"channels": 2, "sample_rate": 32000},
               "canvases": [{"height": 768, "width": 1344}, {"height": 1344, "width": 768}, {"height": 480, "width": 832}, {"height": 832, "width": 480}]}
+
+
+def frame_counts(most):
+    return {"default": 124, "max": most, "min": 124, "step": 17}
+
+
+# /v1/video/info of the model package 20261208, probed on 0.1.62 (trimmed): each size renders only its own frame counts
+VIDEO_GRID_INFO = {"family": "minimax_h3", "id": "MiniMax-H3-Lightx2v", "fps": 24, "default_steps": 4, "step_options": [4], "max_keyframes": 2,
+                   "audio": {"channels": 2, "sample_rate": 32000}, "frames": frame_counts(362),
+                   "canvases": [{"height": h, "width": w, "frames": frame_counts(362 if min(w, h) == 768 else 192)} for w, h in
+                                ((1344, 768), (768, 1344), (1024, 768), (768, 1024), (768, 768), (832, 480), (480, 832), (640, 480), (480, 640), (480, 480))]}
+
+
+def grid_clip(body):
+    """What that package makes of a request: `frames` as they are (seconds and fps stay null until it's done), else
+    seconds * 24 + 1; a codec it doesn't know (av1 unless asked) or a length it has no export for at this size fails the clip."""
+    asked = body.get("frames")
+    clip = {"seconds": None, "frames": asked, "fps": None} if asked else \
+        {"seconds": str(body.get("seconds") or 4), "frames": int(float(body.get("seconds") or 4) * 24) + 1, "fps": 24}
+    if body.get("codec", "av1") not in ("av1", "vp9", "h264"):
+        return clip, "codec must be av1, vp9 or h264"
+    counts = next((c["frames"] for c in VIDEO_GRID_INFO["canvases"] if f"{c['width']}x{c['height']}" == body.get("size")), None)
+    if counts and clip["frames"] not in range(counts["min"], counts["max"] + 1, counts["step"]):
+        return clip, f"MiniMax package supports {counts['min']}..{counts['max']} frames in increments of {counts['step']} for {body['size']}"
+    return clip, None
+
+
 CHAT_MODEL = "Qwen/Qwen3-4B-Instruct"
 
 
@@ -791,10 +819,12 @@ class Handler(BaseHTTPRequestHandler):
         """The gateway's OpenAI-style video API (0.1.38): POST /v1/videos queues a clip, GET /v1/videos/{id} reports on it
         (done on the second look), /content is the MP4; a size the model wasn't exported for fails the clip, not the POST."""
         st, parts = self.st, p.strip("/").split("/")
+        grid = st.flags.get("video_grid")
+        info = VIDEO_GRID_INFO if grid else VIDEO_INFO
         if p == "/v1/video/info":
             if (self.query.get("model") or [None])[0] != VIDEO or VIDEO not in st.running:
                 return self.send_json(503, {"error": {"message": "No suitable model is currently running."}})
-            return self.send_json(200, VIDEO_INFO)
+            return self.send_json(200, info)
         if method == "GET" and p == "/v1/videos":
             return self.send_json(200, {"object": "list", "data": [{k: x for k, x in v.items() if k != "looks"} for v in st.videos.values()]})
         if method == "POST" and p == "/v1/videos":
@@ -804,15 +834,21 @@ class Handler(BaseHTTPRequestHandler):
             if b.get("model") not in st.running:
                 return self.send_json(503, {"error": {"message": "No suitable model is currently running."}})
             vid = f"video_{len(st.videos) + 1:032x}"
-            sizes = [f"{c['width']}x{c['height']}" for c in VIDEO_INFO["canvases"]]
+            sizes = [f"{c['width']}x{c['height']}" for c in info["canvases"]]
             err = None if b.get("size") in sizes else {"code": "invalid_request", "message": f"this model was exported for [{', '.join(sizes)}], got {b.get('size')}"}
-            secs = int(b.get("seconds") or 4)
-            if not err and secs > VIDEO_MAX_SECONDS:  # accepted, then failed within seconds
-                err = {"code": "invalid_request", "message": f"no exported bucket fits a request needing [audio={secs * 81}, cond_video=0, target_video={secs * 2808}]"}
+            if grid:
+                clip, why = grid_clip(b)
+                if not err and why:
+                    err = {"code": "invalid_request", "message": why}
+            else:
+                secs = int(b.get("seconds") or 4)
+                clip = {"seconds": str(secs), "frames": secs * 24 + 1, "fps": 24}
+                if not err and secs > VIDEO_MAX_SECONDS:  # accepted, then failed within seconds
+                    err = {"code": "invalid_request", "message": f"no exported bucket fits a request needing [audio={secs * 81}, cond_video=0, target_video={secs * 2808}]"}
             if not err and st.flags.get("video_no_room"):  # the NPU had no room for the weights (#90)
                 err = {"code": "internal_error", "message": "Weight installation failed at 0x7f3a2c000000: status=UNINITIALIZED(1)"}
             st.videos[vid] = {"id": vid, "object": "video", "model": b["model"], "status": "queued", "progress": 0, "size": b.get("size"),
-                              "seconds": str(secs), "frames": secs * 24 + 1, "fps": 24, "error": err, "looks": 0, "created_at": int(time.time())}
+                              **clip, "error": err, "looks": 0, "created_at": int(time.time())}
             return self.send_json(200, {k: v for k, v in st.videos[vid].items() if k != "looks"})
         v = st.videos.get(parts[2]) if len(parts) > 2 else None
         if not v:
@@ -827,7 +863,7 @@ class Handler(BaseHTTPRequestHandler):
             if v["status"] != "cancelled" and not st.flags.get("video_hold"):  # video_hold: renders until cancelled
                 v["status"], v["progress"] = ("failed", 0) if v["error"] else ("completed", 100) if v["looks"] > 1 else ("in_progress", 50)
                 if v["status"] == "completed":
-                    v.update(rendered_length(int(v["seconds"])))
+                    v.update(rendered_length(0, v["frames"]) if grid else rendered_length(int(v["seconds"])), fps=24)
             return self.send_json(200, {k: x for k, x in v.items() if k != "looks"})
         if method == "GET" and parts[3:] == ["content"]:
             if self.take("content_flaky"):

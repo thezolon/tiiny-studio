@@ -4,8 +4,8 @@
   Run them from the repo root with `python -m unittest discover -s testdata/contract`. `STUDIO_REQUIRE_RUST=1` makes a
   missing Rust server an error instead of a skip (CI sets it). The fake records every request none of its routes answered
   (`state.unrouted`) and a test class fails at its end if there was one: a new device call must be added to the fake.
-- `a11y_check.py`, `layout_check.py`, `model_store_ui_check.py`: the web UI in Chromium against the fake Tiiny (CI runs
-  them). They start the Rust server. They also fail on JavaScript
+- `a11y_check.py`, `layout_check.py`, `model_store_ui_check.py`, `video_ui_check.py`: the web UI in Chromium against the
+  fake Tiiny (CI runs them). They start the Rust server. They also fail on JavaScript
   errors in the page (uncaught exceptions and `console.error`; the browser's own "Failed to load resource" lines are
   left out). `ui_server.py` starts the server for them.
 - `docker_smoke.sh <image>`: starts a built studio image once and checks `/` and the version in `/api/settings`
@@ -17,6 +17,8 @@
 - `model_store_test.py`: the Model Store end to end through a running studio and a real Tiiny (download, pause, resume,
   cancel, delete and the refusals), with one small model you name that isn't installed; it always removes it again.
 - `model_store_ui_check.py`: the Model Store clicked through in a browser (see above).
+- `video_ui_check.py`: the Video tab clicked through (see above): the shapes, resolutions and lengths a model offers, and
+  what the Tiiny is asked for. `VIDEO_SHOTS=<folder>` keeps a picture of the tab at each window size.
 - `download_probe.py`: what the Tiiny's own download calls do (pause, resume, cancel), straight to the device; `--read-only`
   for the list shapes only.
 - `make_docs.py`, `md_dump.py`, `extract_parity.py`: test documents for Text mode and the Python/Rust reader parity check.

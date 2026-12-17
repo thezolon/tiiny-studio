@@ -73,7 +73,7 @@ jobs:
           python testdata/extract_parity.py
 
   a11y:
-    name: Web UI checks (axe-core, layout, Model Store)
+    name: Web UI checks (axe-core, layout, Model Store, Video)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -92,13 +92,15 @@ jobs:
       - name: Build the Rust server (the one the installers and the Docker image contain)
         working-directory: rust
         run: cargo build -p studio-server --locked
-      # The three checks start the Rust server by default and fail on JavaScript errors too.
+      # The four checks start the Rust server by default and fail on JavaScript errors too.
       - name: Check every workspace, the drawer and the dialogs (fake Tiiny)
         run: python testdata/a11y_check.py
       - name: Check layout at small and odd window sizes (every control reachable; fixed size bugs stay fixed)
         run: python testdata/layout_check.py
       - name: Model Store click-through (download, cancel, Update all; fake Tiiny)
         run: python testdata/model_store_ui_check.py
+      - name: Video tab click-through (the shapes, resolutions and lengths the model offers; fake Tiiny)
+        run: python testdata/video_ui_check.py
 
   docker:
     name: Docker image builds and starts
