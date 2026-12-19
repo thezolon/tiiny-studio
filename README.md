@@ -1,5 +1,8 @@
 # Tiiny Studio
 
+<p align="center"><a href="docs/video/tiiny-studio.mp4"><img src="docs/video/tiiny-studio.jpg" width="640" alt="Watch the Tiiny Studio video: a chat reply with two pictures of a samoyed astronaut, made on a Tiiny Pocket"></a></p>
+<p align="center"><b><a href="docs/video/tiiny-studio.mp4">▶ Watch the video</a></b> (42 seconds, with sound): what Tiiny Studio does and why it runs on your own network</p>
+
 A local media studio for the **[Tiiny Pocket](https://tiiny.ai)**, a pocket-sized device that runs AI models on
 its own NPU. Tiiny Studio comes as a desktop app for Windows, macOS and Linux, or a small server for your home
 network (Docker). It drives the models on your Tiiny over your own network: create and edit images, clone voices, make music
